@@ -1,0 +1,13 @@
+{
+  "domain": "sonoff_minimum_pulse",
+  "name": "Sonoff Minimum Pulse",
+  "codeowners": ["@Schamoo"],
+  "config_flow": true,
+  "documentation": "https://github.com/Schamoo/sonoff_minimum_pulse",
+  "dependencies": ["number"],
+  "integration_type": "device",
+  "issue_tracker": "https://github.com/Schamoo/sonoff_minimum_pulse/issues",
+  "iot_class": "local_push",
+  "requirements": [],
+  "version": "1.0.1"
+}

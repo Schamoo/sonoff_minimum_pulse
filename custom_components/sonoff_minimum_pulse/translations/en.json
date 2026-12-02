@@ -1,0 +1,64 @@
+{
+  "title": "Sonoff Minimum Pulse",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add a valve",
+        "data": {
+          "device_id": "Physical Sonoff TRV",
+          "minimum_change_threshold": "Minimum change threshold and pulse size (%)",
+          "movement_pulse_delay": "Movement pulse delay (seconds)",
+          "close_pulse_enabled": "Slam-close when closing to 0%",
+          "coalesce_delay": "Command-coalescing delay (seconds)"
+        },
+        "description": "Use the pulse numbers as thermostat targets. Small changes trigger a movement pulse; closing to 0% briefly opens fully before closing."
+      }
+    },
+    "error": {
+      "invalid_trv": "Choose a detected compatible Sonoff TRV.",
+      "same_entity": "Choose two different number entities.",
+      "proxy_entity": "Select physical number entities, not this integration's own proxies.",
+      "invalid_entity": "Choose existing number entities.",
+      "invalid_range": "Both numbers must support the full 0-100 range.",
+      "already_configured": "A selected number is already managed by another entry."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Configure valve",
+        "data": {
+          "device_id": "Physical Sonoff TRV",
+          "minimum_change_threshold": "Minimum change threshold and pulse size (%)",
+          "movement_pulse_delay": "Movement pulse delay (seconds)",
+          "close_pulse_enabled": "Slam-close when closing to 0%",
+          "coalesce_delay": "Command-coalescing delay (seconds)"
+        }
+      }
+    },
+    "error": {
+      "invalid_trv": "Choose a detected compatible Sonoff TRV.",
+      "same_entity": "Choose two different number entities.",
+      "proxy_entity": "Select physical number entities, not this integration's own proxies.",
+      "invalid_entity": "Choose existing number entities.",
+      "invalid_range": "Both numbers must support the full 0-100 range.",
+      "already_configured": "A selected number is already managed by another entry."
+    }
+  },
+  "entity": {
+    "number": {
+      "pulse_opening": {
+        "name": "Pulse opening degree"
+      },
+      "pulse_closing": {
+        "name": "Pulse closing degree"
+      },
+      "physical_opening": {
+        "name": "Physical opening degree"
+      },
+      "physical_closing": {
+        "name": "Physical closing degree"
+      }
+    }
+  }
+}

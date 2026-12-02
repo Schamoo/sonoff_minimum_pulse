@@ -1,0 +1,64 @@
+{
+  "title": "Sonoff Minimum Pulse",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Ventil hinzufügen",
+        "data": {
+          "device_id": "Physisches Sonoff-TRV",
+          "minimum_change_threshold": "Mindeständerung und Impulsgröße (%)",
+          "movement_pulse_delay": "Bewegungsimpuls-Verzögerung (Sekunden)",
+          "close_pulse_enabled": "Slam-Close beim Schließen auf 0 %",
+          "coalesce_delay": "Befehle zusammenfassen (Sekunden)"
+        },
+        "description": "Nutze die Pulse-Zahlen als Thermostatziele. Kleine Änderungen lösen einen Bewegungsimpuls aus; beim Schließen auf 0 % öffnet das Ventil kurz vollständig und schließt danach."
+      }
+    },
+    "error": {
+      "invalid_trv": "Wähle ein erkanntes, kompatibles Sonoff-TRV aus.",
+      "same_entity": "Wähle zwei unterschiedliche Zahlen-Entitäten aus.",
+      "proxy_entity": "Wähle physische Zahlen-Entitäten, nicht die Proxies dieser Integration.",
+      "invalid_entity": "Wähle vorhandene Zahlen-Entitäten aus.",
+      "invalid_range": "Beide Zahlen müssen den vollständigen Bereich von 0 bis 100 unterstützen.",
+      "already_configured": "Eine der ausgewählten Zahlen wird bereits von einem anderen Eintrag verwaltet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Ventil konfigurieren",
+        "data": {
+          "device_id": "Physisches Sonoff-TRV",
+          "minimum_change_threshold": "Mindeständerung und Impulsgröße (%)",
+          "movement_pulse_delay": "Bewegungsimpuls-Verzögerung (Sekunden)",
+          "close_pulse_enabled": "Slam-Close beim Schließen auf 0 %",
+          "coalesce_delay": "Befehle zusammenfassen (Sekunden)"
+        }
+      }
+    },
+    "error": {
+      "invalid_trv": "Wähle ein erkanntes, kompatibles Sonoff-TRV aus.",
+      "same_entity": "Wähle zwei unterschiedliche Zahlen-Entitäten aus.",
+      "proxy_entity": "Wähle physische Zahlen-Entitäten, nicht die Proxies dieser Integration.",
+      "invalid_entity": "Wähle vorhandene Zahlen-Entitäten aus.",
+      "invalid_range": "Beide Zahlen müssen den vollständigen Bereich von 0 bis 100 unterstützen.",
+      "already_configured": "Eine der ausgewählten Zahlen wird bereits von einem anderen Eintrag verwaltet."
+    }
+  },
+  "entity": {
+    "number": {
+      "pulse_opening": {
+        "name": "Puls-Öffnungsgrad"
+      },
+      "pulse_closing": {
+        "name": "Puls-Schließgrad"
+      },
+      "physical_opening": {
+        "name": "Physischer Öffnungsgrad"
+      },
+      "physical_closing": {
+        "name": "Physischer Schließgrad"
+      }
+    }
+  }
+}
