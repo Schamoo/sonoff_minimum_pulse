@@ -11,7 +11,7 @@
           "close_pulse_enabled": "Slam-Close beim Schließen auf 0 %",
           "coalesce_delay": "Befehle zusammenfassen (Sekunden)"
         },
-        "description": "Nutze die Pulse-Zahlen als Thermostatziele. Kleine Änderungen lösen einen Bewegungsimpuls aus; beim Schließen auf 0 % öffnet das Ventil kurz vollständig und schließt danach."
+        "description": "Nutze die Pulse-Zahlen als Thermostatziele. Kleine Änderungen in derselben Bewegungsrichtung werden direkt gesendet; bei einer neuen Richtung folgt ein Impuls. Beim Schließen auf 0 % öffnet das Ventil kurz vollständig und schließt danach."
       }
     },
     "error": {

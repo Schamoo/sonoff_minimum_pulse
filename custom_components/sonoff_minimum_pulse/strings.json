@@ -11,7 +11,7 @@
           "close_pulse_enabled": "Slam-close when closing to 0%",
           "coalesce_delay": "Command-coalescing delay (seconds)"
         },
-        "description": "Use the pulse numbers as thermostat targets. Small changes trigger a movement pulse; closing to 0% briefly opens fully before closing."
+        "description": "Use the pulse numbers as thermostat targets. Small changes in the same movement direction are sent directly; a pulse is sent for a new direction. Closing to 0% briefly opens fully before closing."
       }
     },
     "error": {

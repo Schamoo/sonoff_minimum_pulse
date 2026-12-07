@@ -10,8 +10,12 @@ Each pair below is **opening / closing**, in percent.
 
 ```text
 Small change (default threshold: 10 points)
-Requested:       25 / 75  ->  30 / 70
-With a pulse:    25 / 75  ->  40 / 60  -> wait 5 seconds -> 30 / 70
+First direction: 25 / 75  ->  40 / 60  -> wait 5 seconds -> 30 / 70
+
+Same direction:  30 / 70  --------------------------->  35 / 65
+                 sent directly; no movement pulse
+
+Small reversal:  35 / 65  ->  20 / 80  -> wait 5 seconds -> 30 / 70
 
 Larger change (either target changes by 10 points or more)
 Requested:       25 / 75  --------------------------->  45 / 55
@@ -22,7 +26,7 @@ Closing fully (slam-close enabled)
                  open fully                  close fully
 ```
 
-In the first example, both targets change by 5 points, so the valve gets a temporary push before moving to the requested 30 / 70. If either target changes by 10 points or more, the integration sends the requested targets directly. When opening changes from above 0% to 0%, slam-close instead opens the valve fully before closing it.
+Small movement pulses are sent for the first movement direction and whenever the requested movement reverses direction. Further small changes in the same direction go directly to the target. If either target changes by 10 points or more, the integration sends the requested targets directly. When opening changes from above 0% to 0%, slam-close instead opens the valve fully before closing it.
 
 ## Installation
 
@@ -50,7 +54,7 @@ All settings are configurable in the integration's **Options** form:
 - **Command-coalescing delay:** 2 seconds by default; range 0–60 seconds, in 1-second steps.
 - **Slam-close pulse:** enabled by default; can be switched off.
 
-For example, with the default 10-point threshold, a change from 25% to 30% briefly targets 40%, waits 5 seconds, then returns to 30%. A change from 25% to 45% is sent directly because it meets or exceeds the threshold.
+For example, with the default 10-point threshold, the first small change from 25% to 30% briefly targets 40%, waits 5 seconds, then returns to 30%. A following same-direction change from 30% to 35% is sent directly. If the next small change reverses direction, from 35% to 30%, the integration briefly targets 20%, waits 5 seconds, then returns to 30%. A change from 25% to 45% is sent directly because it meets or exceeds the threshold.
 
 The coalescing delay (2 seconds by default) lets rapid controller updates settle before a command is sent. Requested targets are saved across restarts; temporary pulse positions are not exposed as target state.
 
