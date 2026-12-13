@@ -95,86 +95,6 @@ async def test_four_point_change_pulses(rig):
     ]
 
 
-async def test_same_direction_small_moves_are_direct_and_reversals_pulse():
-    instance = Rig()
-    await instance.start()
-    try:
-        instance.engine.request("opening", 21)
-        instance.engine.request("closing", 79)
-        await instance.settle()
-        assert instance.calls == [
-            ("opening", 26),
-            ("closing", 74),
-            ("opening", 21),
-            ("closing", 79),
-        ]
-
-        instance.calls.clear()
-        instance.engine.request("opening", 22)
-        instance.engine.request("closing", 78)
-        await instance.settle()
-        assert instance.calls == [("opening", 22), ("closing", 78)]
-
-        instance.calls.clear()
-        instance.engine.request("opening", 21)
-        instance.engine.request("closing", 79)
-        await instance.settle()
-        assert instance.calls == [
-            ("opening", 16),
-            ("closing", 84),
-            ("opening", 21),
-            ("closing", 79),
-        ]
-    finally:
-        await instance.engine.stop()
-
-
-async def test_large_move_sets_direction_for_next_small_change():
-    instance = Rig()
-    await instance.start()
-    try:
-        instance.engine.request("opening", 40)
-        instance.engine.request("closing", 60)
-        await instance.settle()
-        assert instance.calls == [("opening", 40), ("closing", 60)]
-
-        instance.calls.clear()
-        instance.engine.request("opening", 39)
-        instance.engine.request("closing", 61)
-        await instance.settle()
-        assert instance.calls == [
-            ("opening", 34),
-            ("closing", 66),
-            ("opening", 39),
-            ("closing", 61),
-        ]
-    finally:
-        await instance.engine.stop()
-
-
-async def test_recovery_resets_direction_baseline():
-    instance = Rig()
-    await instance.start()
-    try:
-        instance.engine.request("opening", 21)
-        instance.engine.request("closing", 79)
-        await instance.settle()
-
-        instance.calls.clear()
-        instance.engine.recovered()
-        instance.engine.request("opening", 20)
-        instance.engine.request("closing", 80)
-        await instance.settle()
-        assert instance.calls == [
-            ("opening", 15),
-            ("closing", 85),
-            ("opening", 20),
-            ("closing", 80),
-        ]
-    finally:
-        await instance.engine.stop()
-
-
 async def test_completed_pulse_logs_value_sequence(caplog):
     instance = Rig(opening=21, closing=79, minimum_change_threshold=10)
     await instance.start()
@@ -202,7 +122,7 @@ async def test_threshold_or_larger_change_is_direct(rig, opening, closing):
 
 
 async def test_closing_to_zero_runs_full_open_delay_full_close():
-    instance = Rig()
+    instance = Rig(opening=4, closing=96, close_pulse_enabled=True)
     await instance.start()
     try:
         instance.engine.request("opening", 0)
@@ -219,7 +139,7 @@ async def test_closing_to_zero_runs_full_open_delay_full_close():
 
 
 async def test_close_pulse_is_not_run_when_disabled():
-    instance = Rig(close_pulse_enabled=False)
+    instance = Rig(opening=4, closing=96, close_pulse_enabled=False)
     await instance.start()
     try:
         instance.engine.request("opening", 0)
@@ -239,22 +159,40 @@ async def test_close_pulse_is_not_run_on_start_with_zero_opening():
         await instance.engine.stop()
 
 
-async def test_new_opening_target_cancels_close_pulse_and_restores_target(rig):
-    rig.engine.movement_pulse_delay = 0.08
-    rig.engine.request("opening", 0)
-    rig.engine.request("closing", 100)
-    await asyncio.sleep(0.015)
-    assert rig.calls == [("opening", 100), ("closing", 0)]
+@pytest.mark.parametrize("opening", [5, 20])
+async def test_close_pulse_is_not_run_at_or_above_threshold(opening):
+    instance = Rig(opening=opening, closing=100 - opening)
+    await instance.start()
+    try:
+        instance.engine.request("opening", 0)
+        instance.engine.request("closing", 100)
+        await instance.settle()
+        assert instance.calls == [("opening", 0), ("closing", 100)]
+    finally:
+        await instance.engine.stop()
 
-    rig.engine.request("opening", 20)
-    rig.engine.request("closing", 80)
-    await asyncio.sleep(0.12)
-    assert rig.calls == [
-        ("opening", 100),
-        ("closing", 0),
-        ("opening", 20),
-        ("closing", 80),
-    ]
+
+async def test_new_opening_target_cancels_close_pulse_and_restores_target():
+    instance = Rig(opening=4, closing=96, close_pulse_enabled=True)
+    await instance.start()
+    try:
+        instance.engine.movement_pulse_delay = 0.08
+        instance.engine.request("opening", 0)
+        instance.engine.request("closing", 100)
+        await asyncio.sleep(0.015)
+        assert instance.calls == [("opening", 100), ("closing", 0)]
+
+        instance.engine.request("opening", 20)
+        instance.engine.request("closing", 80)
+        await asyncio.sleep(0.12)
+        assert instance.calls == [
+            ("opening", 100),
+            ("closing", 0),
+            ("opening", 20),
+            ("closing", 80),
+        ]
+    finally:
+        await instance.engine.stop()
 
 
 @pytest.mark.parametrize(

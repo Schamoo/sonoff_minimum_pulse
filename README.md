@@ -9,24 +9,20 @@ Think of the pulse as a small extra push to help the valve move. The integration
 Each pair below is **opening / closing**, in percent.
 
 ```text
-Small change (default threshold: 10 points)
-First direction: 25 / 75  ->  40 / 60  -> wait 5 seconds -> 30 / 70
+Small change (default threshold: 5 points)
+Requested:       25 / 75  ->  30 / 70
+With a pulse:    25 / 75  ->  35 / 65  -> wait 5 seconds -> 30 / 70
 
-Same direction:  30 / 70  --------------------------->  35 / 65
-                 sent directly; no movement pulse
-
-Small reversal:  35 / 65  ->  20 / 80  -> wait 5 seconds -> 30 / 70
-
-Larger change (either target changes by 10 points or more)
+Larger change (either target changes by 5 points or more)
 Requested:       25 / 75  --------------------------->  45 / 55
                  sent directly; no pulse
 
-Closing fully (slam-close enabled)
-                 100 / 0  -> wait 5 seconds -> 0 / 100
-                 open fully                  close fully
+Closing fully (slam-close enabled; previous opening below 5%)
+                 4 / 96  ->  100 / 0  -> wait 5 seconds -> 0 / 100
+                 previous   open fully                    close fully
 ```
 
-Small movement pulses are sent for the first movement direction and whenever the requested movement reverses direction. Further small changes in the same direction go directly to the target. If either target changes by 10 points or more, the integration sends the requested targets directly. When opening changes from above 0% to 0%, slam-close instead opens the valve fully before closing it.
+Small movement pulses are sent for every change below the configured threshold. If either target changes by 5 points or more, the integration sends the requested targets directly. Slam-close runs only when opening changes from a value above 0% but below the configured threshold to 0%; it then opens the valve fully before closing it.
 
 ## Installation
 
@@ -49,12 +45,12 @@ Add **Sonoff Minimum Pulse** in Home Assistant and select the physical Sonoff TR
 
 All settings are configurable in the integration's **Options** form:
 
-- **Minimum change threshold and pulse size:** 10 percentage points by default; range 0–100%, in 1% steps.
+- **Minimum change threshold and pulse size:** 5 percentage points by default; range 0–100%, in 1% steps.
 - **Movement pulse delay:** 5 seconds by default; range 0–300 seconds, in 1-second steps.
 - **Command-coalescing delay:** 2 seconds by default; range 0–60 seconds, in 1-second steps.
-- **Slam-close pulse:** enabled by default; can be switched off.
+- **Slam-close pulse:** disabled by default; when enabled, it runs only below the minimum threshold.
 
-For example, with the default 10-point threshold, the first small change from 25% to 30% briefly targets 40%, waits 5 seconds, then returns to 30%. A following same-direction change from 30% to 35% is sent directly. If the next small change reverses direction, from 35% to 30%, the integration briefly targets 20%, waits 5 seconds, then returns to 30%. A change from 25% to 45% is sent directly because it meets or exceeds the threshold.
+For example, with the default 5-point threshold, a change from 25% to 30% briefly targets 35%, waits 5 seconds, then returns to 30%. A change from 25% to 45% is sent directly because it meets or exceeds the threshold.
 
 The coalescing delay (2 seconds by default) lets rapid controller updates settle before a command is sent. Requested targets are saved across restarts; temporary pulse positions are not exposed as target state.
 

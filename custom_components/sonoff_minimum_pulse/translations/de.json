@@ -8,10 +8,10 @@
           "device_id": "Physisches Sonoff-TRV",
           "minimum_change_threshold": "Mindeständerung und Impulsgröße (%)",
           "movement_pulse_delay": "Bewegungsimpuls-Verzögerung (Sekunden)",
-          "close_pulse_enabled": "Slam-Close beim Schließen auf 0 %",
+          "close_pulse_enabled": "Slam-Close unter der Mindestschwelle",
           "coalesce_delay": "Befehle zusammenfassen (Sekunden)"
         },
-        "description": "Nutze die Pulse-Zahlen als Thermostatziele. Kleine Änderungen in derselben Bewegungsrichtung werden direkt gesendet; bei einer neuen Richtung folgt ein Impuls. Beim Schließen auf 0 % öffnet das Ventil kurz vollständig und schließt danach."
+        "description": "Nutze die Pulse-Zahlen als Thermostatziele. Kleine Änderungen lösen einen Bewegungsimpuls aus; beim Schließen auf 0 % öffnet das Ventil nur dann kurz vollständig, wenn die vorherige Öffnung unter der Mindestschwelle lag."
       }
     },
     "error": {
@@ -31,7 +31,7 @@
           "device_id": "Physisches Sonoff-TRV",
           "minimum_change_threshold": "Mindeständerung und Impulsgröße (%)",
           "movement_pulse_delay": "Bewegungsimpuls-Verzögerung (Sekunden)",
-          "close_pulse_enabled": "Slam-Close beim Schließen auf 0 %",
+          "close_pulse_enabled": "Slam-Close unter der Mindestschwelle",
           "coalesce_delay": "Befehle zusammenfassen (Sekunden)"
         }
       }

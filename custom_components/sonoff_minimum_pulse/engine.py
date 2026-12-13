@@ -28,7 +28,7 @@ class PulseEngine:
         *,
         opening=None,
         closing=None,
-        close_pulse_enabled=True,
+        close_pulse_enabled=False,
         minimum_change_threshold=5,
         movement_pulse_delay=1,
         coalesce=2,
@@ -44,7 +44,6 @@ class PulseEngine:
         self.opening = percentage(opening)
         self.closing = percentage(closing)
         self.close_pulse_enabled = close_pulse_enabled
-        self.last_movement_direction = None
         self.close_pending = False
         self.opening_revision = 0
         self.revision = 0
@@ -74,7 +73,9 @@ class PulseEngine:
             self.opening_changed.set()
             if value == 0:
                 self.close_pending = bool(
-                    self.close_pulse_enabled and self.opening is not None and self.opening > 0
+                    self.close_pulse_enabled
+                    and self.opening is not None
+                    and 0 < self.opening < self.minimum_change_threshold
                 )
             elif value > 0:
                 self.close_pending = False
@@ -86,7 +87,6 @@ class PulseEngine:
     def recovered(self):
         """Reconcile directly after an unavailable source becomes usable."""
         self.last_applied = None
-        self.last_movement_direction = None
         self.wake.set()
 
     async def stop(self):
@@ -128,16 +128,6 @@ class PulseEngine:
             self.last_applied = (0, 100)
         else:
             await self._restore_pair_on_stop((self.opening, self.closing), self.revision)
-
-    @staticmethod
-    def _movement_direction(previous, target):
-        opening_change = target[0] - previous[0]
-        if opening_change:
-            return 1 if opening_change > 0 else -1
-        closing_change = target[1] - previous[1]
-        if closing_change:
-            return -1 if closing_change > 0 else 1
-        return 0
 
     async def _pause_for_opening_change(self, opening_revision):
         try:
@@ -192,7 +182,6 @@ class PulseEngine:
             return False
         self.close_pending = False
         self.last_applied = (0, 100)
-        self.last_movement_direction = -1
         _LOGGER.info("Close pulse complete")
         return True
 
@@ -219,17 +208,11 @@ class PulseEngine:
             return
 
         previous = self.last_applied if self.last_applied is not None else physical
-        direction = self._movement_direction(previous, pair)
         pulse_sequence = None
         if (
             previous is not None
             and max(abs(pair[index] - previous[index]) for index in (0, 1))
             < self.minimum_change_threshold
-            and direction != 0
-            and (
-                self.last_movement_direction is None
-                or direction != self.last_movement_direction
-            )
         ):
             directions = tuple(
                 1 if pair[index] > previous[index] else -1 if pair[index] < previous[index] else 0
@@ -279,8 +262,6 @@ class PulseEngine:
         await self._write("closing", pair[1])
         if revision == self.revision:
             self.last_applied = pair
-            if direction:
-                self.last_movement_direction = direction
             if pulse_sequence is not None:
                 previous, impulse, target = pulse_sequence
                 message = (

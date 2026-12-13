@@ -75,9 +75,9 @@ async def test_options_default_threshold_and_pulse_delay(hass):
             COALESCE_DELAY,
         )
     }
-    assert defaults["minimum_change_threshold"] == 10
+    assert defaults["minimum_change_threshold"] == 5
     assert defaults["movement_pulse_delay"] == 5
-    assert defaults[CLOSE_PULSE_ENABLED] is True
+    assert defaults[CLOSE_PULSE_ENABLED] is False
     assert defaults[COALESCE_DELAY] == 2
 
 
@@ -195,7 +195,7 @@ async def test_physical_position_numbers_mirror_and_write_through(hass, source_n
     await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_proxy_pair_pulses_on_first_direction_and_reversal(hass, source_numbers):
+async def test_proxy_pair_pulses_on_every_small_change(hass, source_numbers):
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={
@@ -225,10 +225,10 @@ async def test_proxy_pair_pulses_on_first_direction_and_reversal(hass, source_nu
     )
     await asyncio.sleep(0.1)
     await hass.services.async_call(
-        "number", "set_value", {"entity_id": opening, "value": 20}, blocking=True
+        "number", "set_value", {"entity_id": opening, "value": 22}, blocking=True
     )
     await hass.services.async_call(
-        "number", "set_value", {"entity_id": closing, "value": 80}, blocking=True
+        "number", "set_value", {"entity_id": closing, "value": 78}, blocking=True
     )
     await asyncio.sleep(0.1)
 
@@ -237,12 +237,12 @@ async def test_proxy_pair_pulses_on_first_direction_and_reversal(hass, source_nu
         ("number.source_close", 74),
         ("number.source_open", 21),
         ("number.source_close", 79),
-        ("number.source_open", 16),
-        ("number.source_close", 84),
-        ("number.source_open", 20),
-        ("number.source_close", 80),
+        ("number.source_open", 27),
+        ("number.source_close", 73),
+        ("number.source_open", 22),
+        ("number.source_close", 78),
     ]
-    assert float(hass.states.get(opening).state) == 20
-    assert float(hass.states.get(closing).state) == 80
-    assert float(hass.states.get(opening_number).state) == 20
+    assert float(hass.states.get(opening).state) == 22
+    assert float(hass.states.get(closing).state) == 78
+    assert float(hass.states.get(opening_number).state) == 22
     await hass.config_entries.async_unload(entry.entry_id)

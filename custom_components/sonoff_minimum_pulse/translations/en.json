@@ -8,10 +8,10 @@
           "device_id": "Physical Sonoff TRV",
           "minimum_change_threshold": "Minimum change threshold and pulse size (%)",
           "movement_pulse_delay": "Movement pulse delay (seconds)",
-          "close_pulse_enabled": "Slam-close when closing to 0%",
+          "close_pulse_enabled": "Slam-close below the minimum threshold",
           "coalesce_delay": "Command-coalescing delay (seconds)"
         },
-        "description": "Use the pulse numbers as thermostat targets. Small changes in the same movement direction are sent directly; a pulse is sent for a new direction. Closing to 0% briefly opens fully before closing."
+        "description": "Use the pulse numbers as thermostat targets. Small changes trigger a movement pulse; closing to 0% briefly opens fully only when the previous opening was below the minimum threshold."
       }
     },
     "error": {
@@ -31,7 +31,7 @@
           "device_id": "Physical Sonoff TRV",
           "minimum_change_threshold": "Minimum change threshold and pulse size (%)",
           "movement_pulse_delay": "Movement pulse delay (seconds)",
-          "close_pulse_enabled": "Slam-close when closing to 0%",
+          "close_pulse_enabled": "Slam-close below the minimum threshold",
           "coalesce_delay": "Command-coalescing delay (seconds)"
         }
       }
