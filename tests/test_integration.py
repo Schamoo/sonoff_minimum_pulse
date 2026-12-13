@@ -14,7 +14,6 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.sonoff_minimum_pulse import PulseRuntime, _options_updated
 from custom_components.sonoff_minimum_pulse.config_flow import resolve_input, schema
 from custom_components.sonoff_minimum_pulse.const import (
-    CLOSE_PULSE_ENABLED,
     COALESCE_DELAY,
     DEVICE_ID,
     DOMAIN,
@@ -71,13 +70,11 @@ async def test_options_default_threshold_and_pulse_delay(hass):
         in (
             "minimum_change_threshold",
             "movement_pulse_delay",
-            CLOSE_PULSE_ENABLED,
             COALESCE_DELAY,
         )
     }
     assert defaults["minimum_change_threshold"] == 5
     assert defaults["movement_pulse_delay"] == 5
-    assert defaults[CLOSE_PULSE_ENABLED] is False
     assert defaults[COALESCE_DELAY] == 2
 
 
@@ -98,7 +95,6 @@ async def test_selected_trv_resolves_its_valve_number_pair(hass, source_numbers)
             DEVICE_ID: opening_row.device_id,
             "minimum_change_threshold": 10,
             "movement_pulse_delay": 5,
-            "close_pulse_enabled": True,
             "coalesce_delay": 2,
         },
     )

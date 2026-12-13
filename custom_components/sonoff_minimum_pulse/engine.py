@@ -28,7 +28,6 @@ class PulseEngine:
         *,
         opening=None,
         closing=None,
-        close_pulse_enabled=False,
         minimum_change_threshold=5,
         movement_pulse_delay=1,
         coalesce=2,
@@ -43,13 +42,9 @@ class PulseEngine:
         self.timeout = timeout
         self.opening = percentage(opening)
         self.closing = percentage(closing)
-        self.close_pulse_enabled = close_pulse_enabled
-        self.close_pending = False
-        self.opening_revision = 0
         self.revision = 0
         self.wake = asyncio.Event()
         self.demand_changed = asyncio.Event()
-        self.opening_changed = asyncio.Event()
         self.task = None
         self.stopped = False
         self.last_applied = None
@@ -68,17 +63,6 @@ class PulseEngine:
             raise ValueError("Expected an opening or closing percentage")
         if getattr(self, kind) == value:
             return
-        if kind == "opening":
-            self.opening_revision += 1
-            self.opening_changed.set()
-            if value == 0:
-                self.close_pending = bool(
-                    self.close_pulse_enabled
-                    and self.opening is not None
-                    and 0 < self.opening < self.minimum_change_threshold
-                )
-            elif value > 0:
-                self.close_pending = False
         setattr(self, kind, value)
         self.revision += 1
         self.demand_changed.set()
@@ -92,7 +76,6 @@ class PulseEngine:
     async def stop(self):
         self.stopped = True
         self.demand_changed.set()
-        self.opening_changed.set()
         self.wake.set()
         if self.task:
             await self.task
@@ -120,71 +103,6 @@ class PulseEngine:
         await self._write("closing", pair[1], allow_stopped=True)
         self.last_applied = pair
 
-    async def _restore_close_target_on_stop(self):
-        if self.opening == 0:
-            _LOGGER.info("Restoring fully closed target while stopping")
-            await self._write("closing", 100, allow_stopped=True)
-            await self._write("opening", 0, allow_stopped=True)
-            self.last_applied = (0, 100)
-        else:
-            await self._restore_pair_on_stop((self.opening, self.closing), self.revision)
-
-    async def _pause_for_opening_change(self, opening_revision):
-        try:
-            await asyncio.wait_for(
-                self.opening_changed.wait(), self.movement_pulse_delay
-            )
-        except TimeoutError:
-            return not self.stopped and opening_revision == self.opening_revision
-        return False
-
-    def _cancel_close_pulse(self):
-        self.last_applied = None
-        _LOGGER.info("Close pulse cancelled by a newer opening target %s", self.opening)
-
-    async def _apply_close_pulse(self):
-        opening_revision = self.opening_revision
-        self.opening_changed.clear()
-        _LOGGER.info("Starting close pulse: opening fully, then closing")
-        await self._write("opening", 100)
-        if self.stopped:
-            await self._restore_close_target_on_stop()
-            return False
-        if opening_revision != self.opening_revision:
-            self._cancel_close_pulse()
-            return False
-        await self._write("closing", 0)
-        if self.stopped:
-            await self._restore_close_target_on_stop()
-            return False
-        if opening_revision != self.opening_revision:
-            self._cancel_close_pulse()
-            return False
-        if not await self._pause_for_opening_change(opening_revision):
-            if self.stopped:
-                await self._restore_close_target_on_stop()
-            else:
-                self._cancel_close_pulse()
-            return False
-        await self._write("closing", 100)
-        if self.stopped:
-            await self._restore_close_target_on_stop()
-            return False
-        if opening_revision != self.opening_revision:
-            self._cancel_close_pulse()
-            return False
-        await self._write("opening", 0)
-        if self.stopped:
-            await self._restore_close_target_on_stop()
-            return False
-        if opening_revision != self.opening_revision:
-            self._cancel_close_pulse()
-            return False
-        self.close_pending = False
-        self.last_applied = (0, 100)
-        _LOGGER.info("Close pulse complete")
-        return True
-
     async def _apply(self):
         physical = self.read()
         if len(physical) != 2 or any(value is None for value in physical):
@@ -198,9 +116,6 @@ class PulseEngine:
         await self.persist()
         if self.stopped or revision != self.revision:
             return
-        if self.close_pending and self.opening == 0:
-            await self._apply_close_pulse()
-            return
         if pair == self.last_applied:
             return
         if self.last_applied is None and pair == physical:
@@ -210,6 +125,15 @@ class PulseEngine:
         previous = self.last_applied if self.last_applied is not None else physical
         pulse_sequence = None
         if (
+            pair == (0, 100)
+            and 0 < previous[0] < self.minimum_change_threshold
+        ):
+            impulse = (
+                min(100, previous[0] + self.minimum_change_threshold),
+                max(0, previous[1] - self.minimum_change_threshold),
+            )
+            pulse_sequence = (previous, impulse, pair)
+        elif (
             previous is not None
             and max(abs(pair[index] - previous[index]) for index in (0, 1))
             < self.minimum_change_threshold
@@ -230,27 +154,30 @@ class PulseEngine:
             )
             if impulse != pair:
                 pulse_sequence = (previous, impulse, pair)
-                self.demand_changed.clear()
-                await self._write("opening", impulse[0])
-                if revision != self.revision:
-                    self._log_pulse_cancelled(pair)
-                    return
+
+        if pulse_sequence is not None:
+            previous, impulse, target = pulse_sequence
+            self.demand_changed.clear()
+            await self._write("opening", impulse[0])
+            if revision != self.revision:
+                self._log_pulse_cancelled(pair)
+                return
+            if self.stopped:
+                await self._restore_pair_on_stop(pair, revision)
+                return
+            await self._write("closing", impulse[1])
+            if revision != self.revision:
+                self._log_pulse_cancelled(pair)
+                return
+            if self.stopped:
+                await self._restore_pair_on_stop(pair, revision)
+                return
+            if not await self._pause_for_demand(revision):
                 if self.stopped:
                     await self._restore_pair_on_stop(pair, revision)
-                    return
-                await self._write("closing", impulse[1])
-                if revision != self.revision:
+                elif revision != self.revision:
                     self._log_pulse_cancelled(pair)
-                    return
-                if self.stopped:
-                    await self._restore_pair_on_stop(pair, revision)
-                    return
-                if not await self._pause_for_demand(revision):
-                    if self.stopped:
-                        await self._restore_pair_on_stop(pair, revision)
-                    elif revision != self.revision:
-                        self._log_pulse_cancelled(pair)
-                    return
+                return
 
         await self._write("opening", pair[0])
         if revision != self.revision:

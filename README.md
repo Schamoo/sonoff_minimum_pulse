@@ -10,19 +10,19 @@ Each pair below is **opening / closing**, in percent.
 
 ```text
 Small change (default threshold: 5 points)
-Requested:       25 / 75  ->  30 / 70
-With a pulse:    25 / 75  ->  35 / 65  -> wait 5 seconds -> 30 / 70
+Requested:       25 / 75  ->  29 / 71
+With a pulse:    25 / 75  ->  34 / 66  -> wait 5 seconds -> 29 / 71
 
 Larger change (either target changes by 5 points or more)
 Requested:       25 / 75  --------------------------->  45 / 55
                  sent directly; no pulse
 
-Closing fully (slam-close enabled; previous opening below 5%)
-                 4 / 96  ->  100 / 0  -> wait 5 seconds -> 0 / 100
-                 previous   open fully                    close fully
+Closing from a small opening (previous opening below 5%)
+                 4 / 96  ->  9 / 91  -> wait 5 seconds -> 0 / 100
+                 previous   small pulse                    close fully
 ```
 
-Small movement pulses are sent for every change below the configured threshold. If either target changes by 5 points or more, the integration sends the requested targets directly. Slam-close runs only when opening changes from a value above 0% but below the configured threshold to 0%; it then opens the valve fully before closing it.
+Small movement pulses are sent for every change below the configured threshold. If either target changes by 5 points or more, the integration sends the requested targets directly. Closing from an opening above 0% but below the configured threshold adds a small pulse before closing to 0%.
 
 ## Installation
 
@@ -48,9 +48,8 @@ All settings are configurable in the integration's **Options** form:
 - **Minimum change threshold and pulse size:** 5 percentage points by default; range 0–100%, in 1% steps.
 - **Movement pulse delay:** 5 seconds by default; range 0–300 seconds, in 1-second steps.
 - **Command-coalescing delay:** 2 seconds by default; range 0–60 seconds, in 1-second steps.
-- **Slam-close pulse:** disabled by default; when enabled, it runs only below the minimum threshold.
 
-For example, with the default 5-point threshold, a change from 25% to 30% briefly targets 35%, waits 5 seconds, then returns to 30%. A change from 25% to 45% is sent directly because it meets or exceeds the threshold.
+For example, with the default 5-point threshold, a change from 25% to 29% briefly targets 34%, waits 5 seconds, then returns to 29%. A change from 25% to 30% is sent directly because it meets or exceeds the threshold.
 
 The coalescing delay (2 seconds by default) lets rapid controller updates settle before a command is sent. Requested targets are saved across restarts; temporary pulse positions are not exposed as target state.
 
@@ -58,7 +57,3 @@ The coalescing delay (2 seconds by default) lets rapid controller updates settle
 
 - **Pulse opening degree** and **Pulse closing degree** are the target entities for VTherm. They show the requested values, not the temporary pulse positions.
 - **Physical opening degree** and **Physical closing degree** mirror the TRV's actual numbers. Their history shows the physical movement, and manual changes through them are sent directly to the TRV.
-
-## Credit
-
-The slam-close behavior and its implementation are copied and adapted from [sonoff_trv_slam_close](https://github.com/caiusseverus/sonoff_trv_slam_close). All credit for the slam-close work goes to its author, [caiusseverus](https://github.com/caiusseverus).

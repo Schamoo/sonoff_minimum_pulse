@@ -9,7 +9,6 @@ from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.storage import Store
 
 from .const import (
-    CLOSE_PULSE_ENABLED,
     CLOSING_ENTITY,
     COALESCE_DELAY,
     DEFAULTS,
@@ -51,7 +50,6 @@ class PulseRuntime:
             self.persist,
             opening=saved.get("opening"),
             closing=saved.get("closing"),
-            close_pulse_enabled=self.config[CLOSE_PULSE_ENABLED],
             coalesce=self.config[COALESCE_DELAY],
             minimum_change_threshold=self.config[MINIMUM_CHANGE_THRESHOLD],
             movement_pulse_delay=self.config[MOVEMENT_PULSE_DELAY],

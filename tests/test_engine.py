@@ -121,31 +121,19 @@ async def test_threshold_or_larger_change_is_direct(rig, opening, closing):
     assert rig.calls == [("opening", opening), ("closing", closing)]
 
 
-async def test_closing_to_zero_runs_full_open_delay_full_close():
-    instance = Rig(opening=4, closing=96, close_pulse_enabled=True)
+async def test_closing_from_small_opening_runs_small_bump_then_close():
+    instance = Rig(opening=4, closing=96)
     await instance.start()
     try:
         instance.engine.request("opening", 0)
         instance.engine.request("closing", 100)
         await instance.settle()
         assert instance.calls == [
-            ("opening", 100),
-            ("closing", 0),
-            ("closing", 100),
+            ("opening", 9),
+            ("closing", 91),
             ("opening", 0),
+            ("closing", 100),
         ]
-    finally:
-        await instance.engine.stop()
-
-
-async def test_close_pulse_is_not_run_when_disabled():
-    instance = Rig(opening=4, closing=96, close_pulse_enabled=False)
-    await instance.start()
-    try:
-        instance.engine.request("opening", 0)
-        instance.engine.request("closing", 100)
-        await instance.settle()
-        assert instance.calls == [("opening", 0), ("closing", 100)]
     finally:
         await instance.engine.stop()
 
@@ -160,7 +148,7 @@ async def test_close_pulse_is_not_run_on_start_with_zero_opening():
 
 
 @pytest.mark.parametrize("opening", [5, 20])
-async def test_close_pulse_is_not_run_at_or_above_threshold(opening):
+async def test_close_bump_is_not_run_at_or_above_threshold(opening):
     instance = Rig(opening=opening, closing=100 - opening)
     await instance.start()
     try:
@@ -172,22 +160,22 @@ async def test_close_pulse_is_not_run_at_or_above_threshold(opening):
         await instance.engine.stop()
 
 
-async def test_new_opening_target_cancels_close_pulse_and_restores_target():
-    instance = Rig(opening=4, closing=96, close_pulse_enabled=True)
+async def test_new_opening_target_cancels_close_bump_and_restores_target():
+    instance = Rig(opening=4, closing=96)
     await instance.start()
     try:
         instance.engine.movement_pulse_delay = 0.08
         instance.engine.request("opening", 0)
         instance.engine.request("closing", 100)
         await asyncio.sleep(0.015)
-        assert instance.calls == [("opening", 100), ("closing", 0)]
+        assert instance.calls == [("opening", 9), ("closing", 91)]
 
         instance.engine.request("opening", 20)
         instance.engine.request("closing", 80)
         await asyncio.sleep(0.12)
         assert instance.calls == [
-            ("opening", 100),
-            ("closing", 0),
+            ("opening", 9),
+            ("closing", 91),
             ("opening", 20),
             ("closing", 80),
         ]
