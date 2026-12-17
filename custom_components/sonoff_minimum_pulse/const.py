@@ -8,7 +8,7 @@ MINIMUM_CHANGE_THRESHOLD = "minimum_change_threshold"
 MOVEMENT_PULSE_DELAY = "movement_pulse_delay"
 COALESCE_DELAY = "coalesce_delay"
 DEFAULTS = {
-    MINIMUM_CHANGE_THRESHOLD: 5,
+    MINIMUM_CHANGE_THRESHOLD: 10,
     MOVEMENT_PULSE_DELAY: 5,
     COALESCE_DELAY: 2,
 }

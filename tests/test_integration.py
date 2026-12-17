@@ -1,4 +1,4 @@
-"""Exercise proxy setup and the physical number service path."""
+"""Exercise proxy setup and forwarding to physical number entities."""
 
 import asyncio
 from unittest.mock import AsyncMock, Mock
@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from homeassistant.components.number import DATA_COMPONENT, NumberEntity
 from homeassistant.core import CoreState
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -40,12 +40,6 @@ async def source_numbers(hass):
             self._attr_translation_key = (
                 "valve_opening_degree" if entity_id.endswith("open") else "valve_closing_degree"
             )
-            self._attr_device_info = DeviceInfo(
-                identifiers={("test", "physical_trv")},
-                manufacturer="Sonoff",
-                model="TRVZB",
-                model_id="TRVZB",
-            )
 
         async def async_set_native_value(self, value):
             calls.append((self.entity_id, value))
@@ -59,6 +53,17 @@ async def source_numbers(hass):
             PhysicalNumber("number.source_close", 80),
         ]
     )
+    # The test number platform has no config entry to register its device.
+    entry = MockConfigEntry(domain="test")
+    entry.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={("test", "physical_trv")},
+        manufacturer="Sonoff",
+        model="TRVZB",
+    )
+    for entity_id in ("number.source_open", "number.source_close"):
+        er.async_get(hass).async_update_entity(entity_id, device_id=device.id)
     return calls
 
 
@@ -73,7 +78,7 @@ async def test_options_default_threshold_and_pulse_delay(hass):
             COALESCE_DELAY,
         )
     }
-    assert defaults["minimum_change_threshold"] == 5
+    assert defaults["minimum_change_threshold"] == 10
     assert defaults["movement_pulse_delay"] == 5
     assert defaults[COALESCE_DELAY] == 2
 
@@ -140,7 +145,7 @@ async def test_retargeted_trv_updates_config_entry_title(hass, source_numbers, m
     reload.assert_awaited_once_with(entry.entry_id)
 
 
-async def test_physical_position_numbers_mirror_and_write_through(hass, source_numbers):
+async def test_setup_exposes_only_pulse_target_numbers(hass, source_numbers):
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={
@@ -157,37 +162,12 @@ async def test_physical_position_numbers_mirror_and_write_through(hass, source_n
     await hass.async_block_till_done()
 
     entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
-    opening_number = next(
-        row.entity_id for row in entities if row.unique_id.endswith("_physical_opening")
-    )
-    closing_number = next(
-        row.entity_id for row in entities if row.unique_id.endswith("_physical_closing")
-    )
-    assert float(hass.states.get(opening_number).state) == 20
-    assert float(hass.states.get(closing_number).state) == 80
-    assert hass.states.get(opening_number).attributes["unit_of_measurement"] == "%"
-
-    await hass.services.async_call(
-        "number", "set_value", {"entity_id": "number.source_open", "value": 31}, blocking=True
-    )
-    await hass.services.async_call(
-        "number", "set_value", {"entity_id": "number.source_close", "value": 67}, blocking=True
-    )
-    await hass.async_block_till_done()
-
-    assert float(hass.states.get(opening_number).state) == 31
-    assert float(hass.states.get(closing_number).state) == 67
-
-    await hass.services.async_call(
-        "number",
-        "set_value",
-        {"entity_id": opening_number, "value": 34},
-        blocking=True,
-    )
-    await hass.async_block_till_done()
-
-    assert source_numbers[-1] == ("number.source_open", 34)
-    assert float(hass.states.get(opening_number).state) == 34
+    assert {row.unique_id for row in entities} == {
+        f"{entry.entry_id}_opening",
+        f"{entry.entry_id}_closing",
+    }
+    assert hass.states.get("number.source_open") is not None
+    assert hass.states.get("number.source_close") is not None
     await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -197,7 +177,7 @@ async def test_proxy_pair_pulses_on_every_small_change(hass, source_numbers):
         data={
             "opening_entity": "number.source_open",
             "closing_entity": "number.source_close",
-            "minimum_change_threshold": 5,
+            "minimum_change_threshold": 10,
             "movement_pulse_delay": 0.02,
             "coalesce_delay": 0.003,
         },
@@ -210,9 +190,6 @@ async def test_proxy_pair_pulses_on_every_small_change(hass, source_numbers):
     proxies = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
     opening = next(row.entity_id for row in proxies if row.unique_id.endswith("_opening"))
     closing = next(row.entity_id for row in proxies if row.unique_id.endswith("_closing"))
-    opening_number = next(
-        row.entity_id for row in proxies if row.unique_id.endswith("_physical_opening")
-    )
     await hass.services.async_call(
         "number", "set_value", {"entity_id": opening, "value": 21}, blocking=True
     )
@@ -229,16 +206,15 @@ async def test_proxy_pair_pulses_on_every_small_change(hass, source_numbers):
     await asyncio.sleep(0.1)
 
     assert source_numbers == [
-        ("number.source_open", 26),
-        ("number.source_close", 74),
+        ("number.source_open", 31),
+        ("number.source_close", 69),
         ("number.source_open", 21),
         ("number.source_close", 79),
-        ("number.source_open", 27),
-        ("number.source_close", 73),
+        ("number.source_open", 32),
+        ("number.source_close", 68),
         ("number.source_open", 22),
         ("number.source_close", 78),
     ]
     assert float(hass.states.get(opening).state) == 22
     assert float(hass.states.get(closing).state) == 78
-    assert float(hass.states.get(opening_number).state) == 22
     await hass.config_entries.async_unload(entry.entry_id)

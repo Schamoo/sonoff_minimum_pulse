@@ -50,12 +50,6 @@
       },
       "pulse_closing": {
         "name": "Puls-Schließgrad"
-      },
-      "physical_opening": {
-        "name": "Physischer Öffnungsgrad"
-      },
-      "physical_closing": {
-        "name": "Physischer Schließgrad"
       }
     }
   }

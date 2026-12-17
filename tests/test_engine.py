@@ -64,8 +64,8 @@ async def test_small_opening_change_writes_pair_then_target(rig):
     rig.engine.request("closing", 79)
     await rig.settle()
     assert rig.calls == [
-        ("opening", 26),
-        ("closing", 74),
+        ("opening", 31),
+        ("closing", 69),
         ("opening", 21),
         ("closing", 79),
     ]
@@ -76,8 +76,8 @@ async def test_small_closing_change_boosts_both_directions(rig):
     rig.engine.request("closing", 81)
     await rig.settle()
     assert rig.calls == [
-        ("opening", 14),
-        ("closing", 86),
+        ("opening", 9),
+        ("closing", 91),
         ("opening", 19),
         ("closing", 81),
     ]
@@ -88,8 +88,8 @@ async def test_four_point_change_pulses(rig):
     rig.engine.request("closing", 76)
     await rig.settle()
     assert rig.calls == [
-        ("opening", 29),
-        ("closing", 71),
+        ("opening", 34),
+        ("closing", 66),
         ("opening", 24),
         ("closing", 76),
     ]
@@ -104,16 +104,13 @@ async def test_completed_pulse_logs_value_sequence(caplog):
         instance.engine.request("closing", 72)
         await instance.settle()
 
-        message = (
-            "Movement pulse completed: opening 21% -> 38% -> 28%; "
-            "closing 79% -> 62% -> 72%"
-        )
+        message = "Movement pulse completed: opening 21% -> 38% -> 28%; closing 79% -> 62% -> 72%"
         assert message in caplog.text
     finally:
         await instance.engine.stop()
 
 
-@pytest.mark.parametrize("opening,closing", [(25, 75), (26, 74)])
+@pytest.mark.parametrize("opening,closing", [(30, 70), (31, 69)])
 async def test_threshold_or_larger_change_is_direct(rig, opening, closing):
     rig.engine.request("opening", opening)
     rig.engine.request("closing", closing)
@@ -129,8 +126,8 @@ async def test_closing_from_small_opening_runs_small_bump_then_close():
         instance.engine.request("closing", 100)
         await instance.settle()
         assert instance.calls == [
-            ("opening", 9),
-            ("closing", 91),
+            ("opening", 14),
+            ("closing", 86),
             ("opening", 0),
             ("closing", 100),
         ]
@@ -147,7 +144,7 @@ async def test_close_pulse_is_not_run_on_start_with_zero_opening():
         await instance.engine.stop()
 
 
-@pytest.mark.parametrize("opening", [5, 20])
+@pytest.mark.parametrize("opening", [10, 20])
 async def test_close_bump_is_not_run_at_or_above_threshold(opening):
     instance = Rig(opening=opening, closing=100 - opening)
     await instance.start()
@@ -168,14 +165,14 @@ async def test_new_opening_target_cancels_close_bump_and_restores_target():
         instance.engine.request("opening", 0)
         instance.engine.request("closing", 100)
         await asyncio.sleep(0.015)
-        assert instance.calls == [("opening", 9), ("closing", 91)]
+        assert instance.calls == [("opening", 14), ("closing", 86)]
 
         instance.engine.request("opening", 20)
         instance.engine.request("closing", 80)
         await asyncio.sleep(0.12)
         assert instance.calls == [
-            ("opening", 9),
-            ("closing", 91),
+            ("opening", 14),
+            ("closing", 86),
             ("opening", 20),
             ("closing", 80),
         ]
@@ -210,15 +207,15 @@ async def test_new_target_cancels_stale_return_and_restarts_pulse(rig):
     rig.engine.request("opening", 21)
     rig.engine.request("closing", 79)
     await asyncio.sleep(0.015)
-    assert rig.calls == [("opening", 26), ("closing", 74)]
+    assert rig.calls == [("opening", 31), ("closing", 69)]
     rig.engine.request("opening", 22)
     rig.engine.request("closing", 78)
     await asyncio.sleep(0.12)
     assert rig.calls == [
-        ("opening", 26),
-        ("closing", 74),
-        ("opening", 27),
-        ("closing", 73),
+        ("opening", 31),
+        ("closing", 69),
+        ("opening", 32),
+        ("closing", 68),
         ("opening", 22),
         ("closing", 78),
     ]
@@ -235,11 +232,25 @@ async def test_new_target_during_pulse_wait_never_writes_old_target(rig):
     assert ("opening", 21) not in rig.calls
     assert ("closing", 79) not in rig.calls
     assert rig.calls[-4:] == [
-        ("opening", 28),
-        ("closing", 72),
+        ("opening", 33),
+        ("closing", 67),
         ("opening", 23),
         ("closing", 77),
     ]
+
+
+async def test_return_to_previous_target_during_pulse_restores_pair(rig):
+    rig.engine.movement_pulse_delay = 5
+    rig.engine.request("opening", 21)
+    rig.engine.request("closing", 79)
+    await rig.settle()
+    assert rig.physical == [31, 69]
+
+    rig.engine.request("opening", 20)
+    rig.engine.request("closing", 80)
+    await rig.settle()
+    assert rig.calls[2:] == [("opening", 20), ("closing", 80)]
+    assert rig.physical == [20, 80]
 
 
 async def test_stopping_during_pulse_wait_restores_requested_pair():
@@ -249,7 +260,7 @@ async def test_stopping_during_pulse_wait_restores_requested_pair():
     instance.engine.request("opening", 21)
     instance.engine.request("closing", 79)
     await asyncio.sleep(0.015)
-    assert instance.calls == [("opening", 26), ("closing", 74)]
+    assert instance.calls == [("opening", 31), ("closing", 69)]
     await instance.engine.stop()
     assert instance.calls[-2:] == [("opening", 21), ("closing", 79)]
     assert instance.physical == [21.0, 79.0]
@@ -261,8 +272,23 @@ async def test_write_failure_is_logged_and_does_not_spin(rig, caplog):
     rig.engine.request("opening", 21)
     rig.engine.request("closing", 79)
     await rig.settle()
-    assert rig.calls == [("opening", 26)]
+    assert rig.calls == [("opening", 31)]
     assert "Pulse command failed" in caplog.text
+
+
+async def test_same_request_retries_failed_write_once(rig):
+    rig.fail = True
+    rig.engine.request("opening", 40)
+    await rig.settle()
+    assert rig.calls == [("opening", 40)]
+
+    rig.fail = False
+    rig.engine.request("opening", 40)
+    await rig.settle()
+    assert rig.physical == [40, 80]
+    rig.engine.request("opening", 40)
+    await rig.settle()
+    assert rig.calls == [("opening", 40), ("opening", 40), ("closing", 80)]
 
 
 async def test_rapid_requests_coalesce_to_latest_pair(rig):

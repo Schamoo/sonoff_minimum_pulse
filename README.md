@@ -1,59 +1,64 @@
 # Sonoff Minimum Pulse
 
-Home Assistant integration that makes small opening and closing changes more reliable on a physical Sonoff TRV. It adds target numbers for controllers such as VTherm and mirrors the TRV's physical numbers for monitoring and manual control.
+An experimental Home Assistant integration that adds a brief movement pulse
+to small valve adjustments on the Sonoff TRVZB.
 
-## What it does
+## Why I built this
 
-Think of the pulse as a small extra push to help the valve move. The integration compares the new opening and closing targets with the previous targets.
+My TRVZB kept losing synchronization under proportional control.
+[Versatile Thermostat](https://github.com/jmcollin78/versatile_thermostat)
+(VTherm) often adjusts the valve by just **2–3 percentage points**. I wanted
+to keep those fine adjustments and test whether a larger movement would
+help the valve stay in sync.
 
-Each pair below is **opening / closing**, in percent.
+Raising VTherm’s [regulation threshold](https://github.com/jmcollin78/versatile_thermostat/blob/main/documentation/en/troubleshooting.md)
+can filter out a change from 25% to 27% before it reaches the valve.
+This integration can only act on commands VTherm sends.
 
-```text
-Small change (default threshold: 5 points)
-Requested:       25 / 75  ->  29 / 71
-With a pulse:    25 / 75  ->  34 / 66  -> wait 5 seconds -> 29 / 71
+Here, the **10-point threshold** determines when to add a pulse. For that
+same request, the integration briefly commands 37% and then returns to
+27%. Throughout the pulse, VTherm sees its requested 27%.
 
-Larger change (either target changes by 5 points or more)
-Requested:       25 / 75  --------------------------->  45 / 55
-                 sent directly; no pulse
+## Setup
 
-Closing from a small opening (previous opening below 5%)
-                 4 / 96  ->  9 / 91  -> wait 5 seconds -> 0 / 100
-                 previous   small pulse                    close fully
-```
+1. In HACS, add `https://github.com/Schamoo/sonoff_minimum_pulse` under
+   **Custom repositories** as an **Integration** and install **Sonoff Minimum Pulse**.
+   For manual installation, extract the [ZIP](https://github.com/Schamoo/sonoff_minimum_pulse/archive/refs/heads/main.zip)
+   and copy `custom_components/sonoff_minimum_pulse` into `config/custom_components/`.
+2. Restart Home Assistant. Under **Settings → Devices & services**, add
+   **Sonoff Minimum Pulse** and select the TRV.
+3. Set the controller's valve targets to **Pulse opening degree** and
+   **Pulse closing degree**. Leave the physical numbers to this integration.
 
-Small movement pulses are sent for every change below the configured threshold. If either target changes by 5 points or more, the integration sends the requested targets directly. Closing from an opening above 0% but below the configured threshold adds a small pulse before closing to 0%.
+If the valve is missing, check that it has exactly one enabled number for
+each role (`valve_opening_degree` and `valve_closing_degree`), both covering
+0–100%, and that another entry hasn't claimed the pair.
 
-## Installation
+## How it works
 
-### HACS
+The integration waits for updates to settle, then compares both targets
+with the last applied pair. Examples show opening / closing in percent.
 
-1. In Home Assistant, open **HACS → Integrations**.
-2. Open the **⋮** menu and choose **Custom repositories**.
-3. Add [`Schamoo/sonoff_minimum_pulse`](https://github.com/Schamoo/sonoff_minimum_pulse) and select **Integration** as the category.
-4. Find **Sonoff Minimum Pulse**, install it, and restart Home Assistant.
+| Request | Command sequence with default settings |
+| --- | --- |
+| Small increase | 25 / 75 → 37 / 63 → wait 5 s → 27 / 73 |
+| Change of at least 10 points on either side | 25 / 75 → 35 / 65 |
+| Minimum pulse before closing | 4 / 96 → 14 / 86 → wait 5 s → 0 / 100 |
 
-### Manual
+For small changes, each changed value moves past its target in the requested
+direction, limited to 0–100%. When closing to 0% from an opening below the
+threshold, the pulse briefly increases the opening before closing the valve.
 
-1. Download the [repository ZIP](https://github.com/Schamoo/sonoff_minimum_pulse/archive/refs/heads/main.zip) and extract it.
-2. Copy `custom_components/sonoff_minimum_pulse` from the extracted files into your Home Assistant `config/custom_components/` directory. Create `custom_components` if it does not exist.
-3. Restart Home Assistant.
+| Option | Default | Range |
+| --- | ---: | ---: |
+| Change threshold and pulse size | 10 percentage points | 0–100 |
+| Wait before returning to target | 5 s | 0–300 s |
+| Quiet time after the last change | 2 s | 0–60 s |
 
-## Configuration
+A threshold of zero in **Sonoff Minimum Pulse** disables pulses. Existing
+entries keep their configured threshold when you upgrade. Check **Options**
+if you previously used 5 points. Targets survive restarts. Switching
+valves in an existing entry also carries those targets to the new valve.
 
-Add **Sonoff Minimum Pulse** in Home Assistant and select the physical Sonoff TRV. Configure VTherm to use **Pulse opening degree** and **Pulse closing degree** as its targets. The integration discovers and connects these targets to the TRV's physical opening and closing numbers.
-
-All settings are configurable in the integration's **Options** form:
-
-- **Minimum change threshold and pulse size:** 5 percentage points by default; range 0–100%, in 1% steps.
-- **Movement pulse delay:** 5 seconds by default; range 0–300 seconds, in 1-second steps.
-- **Command-coalescing delay:** 2 seconds by default; range 0–60 seconds, in 1-second steps.
-
-For example, with the default 5-point threshold, a change from 25% to 29% briefly targets 34%, waits 5 seconds, then returns to 29%. A change from 25% to 30% is sent directly because it meets or exceeds the threshold.
-
-The coalescing delay (2 seconds by default) lets rapid controller updates settle before a command is sent. Requested targets are saved across restarts; temporary pulse positions are not exposed as target state.
-
-## Entities and history
-
-- **Pulse opening degree** and **Pulse closing degree** are the target entities for VTherm. They show the requested values, not the temporary pulse positions.
-- **Physical opening degree** and **Physical closing degree** mirror the TRV's actual numbers. Their history shows the physical movement, and manual changes through them are sent directly to the TRV.
+Long-term testing without slam-close is ongoing. See [field observations
+and test results](FINDINGS.md).

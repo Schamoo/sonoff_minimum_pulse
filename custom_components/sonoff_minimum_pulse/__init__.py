@@ -117,12 +117,13 @@ async def async_setup_entry(hass, entry):
     runtime = PulseRuntime(hass, entry, saved)
     entry.runtime_data = runtime
     registry = er.async_get(hass)
-    for kind in ("opening", "closing"):
-        old_sensor_id = registry.async_get_entity_id(
-            "sensor", DOMAIN, f"{entry.entry_id}_physical_{kind}"
-        )
-        if old_sensor_id is not None:
-            registry.async_remove(old_sensor_id)
+    for platform in ("sensor", "number"):
+        for kind in ("opening", "closing"):
+            old_entity_id = registry.async_get_entity_id(
+                platform, DOMAIN, f"{entry.entry_id}_physical_{kind}"
+            )
+            if old_entity_id is not None:
+                registry.async_remove(old_entity_id)
     runtime.unsubscribers.append(
         async_track_state_change_event(
             hass,

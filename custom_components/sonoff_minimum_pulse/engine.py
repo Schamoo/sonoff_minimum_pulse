@@ -28,7 +28,7 @@ class PulseEngine:
         *,
         opening=None,
         closing=None,
-        minimum_change_threshold=5,
+        minimum_change_threshold=10,
         movement_pulse_delay=1,
         coalesce=2,
         timeout=15,
@@ -48,6 +48,8 @@ class PulseEngine:
         self.task = None
         self.stopped = False
         self.last_applied = None
+        self._pair_incomplete = False
+        self._apply_failed = False
 
     def snapshot(self):
         """Persist requested values, not the temporary physical pulse."""
@@ -62,6 +64,8 @@ class PulseEngine:
         if kind not in ("opening", "closing") or value is None:
             raise ValueError("Expected an opening or closing percentage")
         if getattr(self, kind) == value:
+            if self._apply_failed:
+                self.wake.set()
             return
         setattr(self, kind, value)
         self.revision += 1
@@ -116,26 +120,22 @@ class PulseEngine:
         await self.persist()
         if self.stopped or revision != self.revision:
             return
-        if pair == self.last_applied:
-            return
-        if self.last_applied is None and pair == physical:
+        previous = self.last_applied if self.last_applied is not None else physical
+        if pair == previous and not self._pair_incomplete:
             self.last_applied = pair
             return
 
-        previous = self.last_applied if self.last_applied is not None else physical
+        # A cancelled pulse or partial write can leave the valve off the last target.
+        self._pair_incomplete = True
         pulse_sequence = None
-        if (
-            pair == (0, 100)
-            and 0 < previous[0] < self.minimum_change_threshold
-        ):
+        if pair == (0, 100) and 0 < previous[0] < self.minimum_change_threshold:
             impulse = (
                 min(100, previous[0] + self.minimum_change_threshold),
                 max(0, previous[1] - self.minimum_change_threshold),
             )
             pulse_sequence = (previous, impulse, pair)
         elif (
-            previous is not None
-            and max(abs(pair[index] - previous[index]) for index in (0, 1))
+            max(abs(pair[index] - previous[index]) for index in (0, 1))
             < self.minimum_change_threshold
         ):
             directions = tuple(
@@ -189,6 +189,7 @@ class PulseEngine:
         await self._write("closing", pair[1])
         if revision == self.revision:
             self.last_applied = pair
+            self._pair_incomplete = False
             if pulse_sequence is not None:
                 previous, impulse, target = pulse_sequence
                 message = (
@@ -232,9 +233,11 @@ class PulseEngine:
             if self.stopped:
                 break
             self.wake.clear()
+            self._apply_failed = False
             try:
                 await self._apply()
             except Exception:
+                self._apply_failed = True
                 _LOGGER.exception("Pulse command failed; retry on demand or source recovery")
             if self.revision != revision:
                 self.wake.set()

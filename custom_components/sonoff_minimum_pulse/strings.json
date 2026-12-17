@@ -50,12 +50,6 @@
       },
       "pulse_closing": {
         "name": "Pulse closing degree"
-      },
-      "physical_opening": {
-        "name": "Physical opening degree"
-      },
-      "physical_closing": {
-        "name": "Physical closing degree"
       }
     }
   }
