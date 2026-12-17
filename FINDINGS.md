@@ -1,62 +1,155 @@
-# Sonoff TRVZB findings
+# Sonoff TRVZB Findings
 
-## Field observations
+## Setup and observations
 
-In this setup the controller often requests changes of 2–3 percentage
-points. Filtering them out would discard routine adjustments. The
-[integration](README.md#how-it-works) keeps the targets and adds a pulse.
+- Sonoff TRVZB, firmware 1.4.9
+- Versatile Thermostat (VTherm)
+- SmartPI with Valve Curve Linearization
+- Cast-iron radiators
 
-| Configuration | Observed synchronization |
+The valve repeatedly lost synchronization during proportional control.
+The same reported opening sometimes produced noticeably different
+heating output.
+
+Synchronization issues were also observed following automatic
+recalibration, although the timing alone does not establish a cause.
+
+Opening and closing values were sent as a pair. At times, the valve
+appeared to respond only to opening commands, and at other times
+only to closing commands.
+
+Home Assistant records requested or reported positions, not actual
+mechanical valve positions.
+
+## Minimum movement hypothesis
+
+When maintaining room temperature, SmartPI typically requests
+adjustments of just **1–3 percentage points**. Even a change from
+24% to 27% can noticeably affect heating output in my setup.
+
+Repeated small movement commands may contribute to synchronization
+loss. Adding a larger intermediate movement could help the valve
+follow these adjustments without suppressing the controller's
+requested targets.
+
+The underlying mechanism remains unconfirmed.
+
+## Test results
+
+| Configuration | Observed result |
 | --- | --- |
-| Slam-close | Lost after 3–4 days |
-| 5-point pulses without slam-close | Lost after 3–4 days |
-| 10-point pulses with slam-close | Stable for about two weeks |
-| 10-point pulses without slam-close (current defaults) | Test ongoing |
+| Only Slam-close | Out-of-sync after 3–4 days |
+| 10-point pulses with slam-close | No out-of-sync during the two-week test |
+| 5-point pulses without slam-close | Out-of-sync after 3–4 days |
+| 10-point pulses without slam-close | Test ongoing |
 
-Restricting pulses to direction changes still led to loss of synchronization
-after 3–4 days in the slam-close and 5-point trials. The two-week result
-leaves the contribution of slam-close unresolved. The current integration
-has no separate slam-close option.
+After two weeks without synchronization issues using 10-point
+pulses with slam-close, I switched to 5-point to reduce additional valve movement.
 
-## Recorded opening changes
+I'm now testing 10-point pulses without slam-close to determine
+whether they are sufficient on their own.
 
-The 7–11 December 2026 export covers 4.14 days. The analysis used
-`number.thermostat_wohnzimmer_valve_opening_degree` for opening values,
-even though the export also included `climate.schlafzimmer_vt`.
+## Recorded valve travel comparison
 
-| Sequence type | Count | Total change (pp) | Mean per sequence (pp) |
-| --- | ---: | ---: | ---: |
-| Slam-close | 35 | 6,105 | 174.4 |
-| 10-point pulse | 152 | 3,268 | 21.5 |
+A Home Assistant CSV covering 7–11 December 2026 (4.14 days)
+was analyzed using the living room valve opening entity:
 
-Pulses occurred 4.3 times as often and accounted for **46.5% less cumulative
-opening change** in this export. The unit is percentage points (pp).
-Home Assistant records requested or reported positions. These figures
-cannot establish motor travel, battery consumption or wear.
+`number.thermostat_wohnzimmer_valve_opening_degree`
 
-- `history.csv` contained 497 numeric and 20 unknown or unavailable opening
-  readings over 4.14 days. Consecutive numeric readings showed 43 transitions
-  from 100% to 0%, 10 repeats, 54 nonzero changes below 5 points and none
-  from 5 to under 10 points. No opening between 0% and 5% exclusive fell to 0%.
-- An older `activity.csv` showed 266 pulses. Of these, 166 followed a
-  direction change, 99 continued in the same direction and one lacked a
-  previous direction.
+Accumulated position change was calculated by summing absolute
+differences between consecutive recorded positions.
 
-## Recovery in engine tests
+| Metric | Slam-close | 10-point pulses |
+| --- | ---: | ---: |
+| Identified sequences | 35 | 152 |
+| Sequences per day | 8.5 | 36.7 |
+| Total position changes | 6,105 pp | 3,268 pp |
+| Average per sequence | 174.4 pp | 21.5 pp |
+| Position changes per day | 1,476 pp | 790 pp |
 
-Returning to 20 / 80 during a 31 / 69 pulse restored both simulated values.
-After a failed write, resending the same target triggered a new attempt.
-The engine also responds to source recovery. It has no periodic retry.
+Example sequences:
 
-## Background and next checks
+```text
+Slam-close:      26 -> 100 -> 0   = 174 pp
+10-point pulse:  26 ->  37 -> 27  =  21 pp
+```
 
-[VTherm discussion #1704](https://github.com/jmcollin78/versatile_thermostat/discussions/1704)
-explores calibration loss near closure and a full 0 → 100 → 0 cycle.
-The cause in this setup remains unknown.
-[Better Thermostat #3012](https://github.com/KartoffelToby/better_thermostat/issues/3012)
-and [PR #3029](https://github.com/KartoffelToby/better_thermostat/pull/3029)
-describe a different approach, a 10-point bump for closes ending at 5% or
-less. This valve has yet to be tested with that approach.
+Key findings:
 
-For the ongoing trial, track whether the valve closes, stays closed,
-reopens normally and loses synchronization again.
+- Pulses occurred **4.3 times as frequently** as slam-closes.
+- Pulses accounted for **46.5% less recorded position change**.
+- One slam-close accounted for approximately as much recorded
+  position change as **eight pulses**.
+
+The classification is heuristic and excludes subsequent reopening
+from the slam-close category.
+
+Both movement patterns occurred within the same recording.
+This is not a controlled comparison of separate configurations.
+
+Recorded position changes are a proxy for commanded valve travel,
+not a measurement of actual motor movement, battery consumption,
+or mechanical wear.
+
+## Does direction matter?
+
+An earlier `activity.csv` contained 266 recognizable pulse sequences:
+
+| Movement direction | Count | Share |
+| --- | ---: | ---: |
+| Direction changed | 166 | 62.4% |
+| Same direction | 99 | 37.2% |
+| Unknown | 1 | 0.4% |
+
+Restricting pulses to direction changes could have eliminated
+approximately 37% of these sequences.
+
+However, direction-dependent mitigation did not prevent
+synchronization loss. Out-of-sync still occurred after 3–4 days
+in both the slam-close and 5-point trials.
+
+The current implementation therefore does not restrict pulses
+to direction changes.
+
+## Related approaches
+
+- [Sonoff slam-close](https://github.com/caiusseverus/sonoff_trv_slam_close):
+  Opens the valve wider before closing from a small opening.
+  The tested version opened to 100% first.
+
+- [VTherm discussion #1704](https://github.com/jmcollin78/versatile_thermostat/discussions/1704):
+  Discusses nonlinear valve behavior, possible calibration loss,
+  and experimental full-range movement sequences.
+
+- [Better Thermostat #3012](https://github.com/KartoffelToby/better_thermostat/issues/3012):
+  Reports additional movement from applying a bump on every decrease.
+
+- [Better Thermostat PR #3029](https://github.com/KartoffelToby/better_thermostat/pull/3029):
+  Limits the 10-point bump to closes ending at 5% or less,
+  starting below 90%. Tested with unit tests, not hardware.
+  This approach has not been tested on my valve.
+
+Unlike targeted close bumps, the
+[current integration](README.md#how-it-works) addresses small
+adjustments in both directions throughout the valve's operating range.
+
+It no longer uses full slam-close sequences.
+
+## Current status
+
+The current trial evaluates whether **10-point pulses alone**
+can maintain synchronization over extended periods.
+
+Observations focus on:
+
+- Long-term synchronization without slam-close.
+- Stability across automatic recalibrations.
+- Reliable closing and subsequent reopening.
+- Consistent heating output at comparable valve positions.
+- Long-term battery consumption.
+
+The 10-point pulse size is based on practical observations,
+not a confirmed hardware requirement.
+
+The minimum effective pulse size and the underlying cause of
+synchronization loss remain unknown.
