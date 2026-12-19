@@ -41,7 +41,7 @@ The underlying mechanism remains unconfirmed.
 | Only Slam-close | Out-of-sync after 3–4 days |
 | 10-point pulses with slam-close | No out-of-sync during the two-week test |
 | 5-point pulses without slam-close | Out-of-sync after 3–4 days |
-| 10-point pulses without slam-close | Out-of-sync symptoms reported again on 19 December |
+| 10-point pulses without slam-close | Out-of-sync symptoms after about 2 days |
 | 5-point pulses with full slam-close | Next trial, hardware result pending |
 
 The 5-point trial in December originally disabled slam-close at the
