@@ -7,10 +7,11 @@
         "data": {
           "device_id": "Physical Sonoff TRV",
           "minimum_change_threshold": "Minimum change threshold and pulse size (%)",
+          "close_pulse_enabled": "Full slam-close (open to 100% before closing)",
           "movement_pulse_delay": "Movement pulse delay (seconds)",
           "coalesce_delay": "Command-coalescing delay (seconds)"
         },
-        "description": "Use the pulse numbers as thermostat targets. Small changes trigger a movement pulse; closing from a small opening adds a small pulse before closing."
+        "description": "Use the pulse numbers as thermostat targets. Full slam-close uses the same delay as small movement pulses."
       }
     },
     "error": {
@@ -29,6 +30,7 @@
         "data": {
           "device_id": "Physical Sonoff TRV",
           "minimum_change_threshold": "Minimum change threshold and pulse size (%)",
+          "close_pulse_enabled": "Full slam-close (open to 100% before closing)",
           "movement_pulse_delay": "Movement pulse delay (seconds)",
           "coalesce_delay": "Command-coalescing delay (seconds)"
         }

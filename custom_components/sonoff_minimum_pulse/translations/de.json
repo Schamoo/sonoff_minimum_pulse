@@ -7,10 +7,11 @@
         "data": {
           "device_id": "Physisches Sonoff-TRV",
           "minimum_change_threshold": "Mindeständerung und Impulsgröße (%)",
+          "close_pulse_enabled": "Full Slam Close (vor dem Schließen auf 100 % öffnen)",
           "movement_pulse_delay": "Bewegungsimpuls-Verzögerung (Sekunden)",
           "coalesce_delay": "Befehle zusammenfassen (Sekunden)"
         },
-        "description": "Nutze die Pulse-Zahlen als Thermostatziele. Kleine Änderungen lösen einen Bewegungsimpuls aus; beim Schließen ab einer kleinen Öffnung wird vor dem Schließen ein kleiner Impuls ausgeführt."
+        "description": "Nutze die Impuls-Entitäten als Thermostatziele. Full Slam Close verwendet dieselbe Verzögerung wie kleine Bewegungsimpulse."
       }
     },
     "error": {
@@ -29,6 +30,7 @@
         "data": {
           "device_id": "Physisches Sonoff-TRV",
           "minimum_change_threshold": "Mindeständerung und Impulsgröße (%)",
+          "close_pulse_enabled": "Full Slam Close (vor dem Schließen auf 100 % öffnen)",
           "movement_pulse_delay": "Bewegungsimpuls-Verzögerung (Sekunden)",
           "coalesce_delay": "Befehle zusammenfassen (Sekunden)"
         }

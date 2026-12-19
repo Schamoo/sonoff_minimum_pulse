@@ -7,6 +7,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
 from .const import (
+    CLOSE_PULSE_ENABLED,
     CLOSING_ENTITY,
     COALESCE_DELAY,
     DEFAULTS,
@@ -65,6 +66,12 @@ def schema(hass, defaults, exclude=None, *, required=True):
                 )
             )
         )
+    fields[
+        vol.Required(
+            CLOSE_PULSE_ENABLED,
+            default=defaults.get(CLOSE_PULSE_ENABLED, DEFAULTS[CLOSE_PULSE_ENABLED]),
+        )
+    ] = selector.BooleanSelector()
     return vol.Schema(fields)
 
 

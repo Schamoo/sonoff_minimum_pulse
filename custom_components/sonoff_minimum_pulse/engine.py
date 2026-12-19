@@ -28,14 +28,16 @@ class PulseEngine:
         *,
         opening=None,
         closing=None,
-        minimum_change_threshold=10,
-        movement_pulse_delay=1,
+        minimum_change_threshold=5,
+        close_pulse_enabled=True,
+        movement_pulse_delay=5,
         coalesce=2,
         timeout=15,
     ):
         self.read: Callable[[], tuple] = read
         self.write: Callable[[str, float], Awaitable] = write
         self.persist: Callable[[dict], Awaitable] = persist
+        self.close_pulse_enabled = close_pulse_enabled
         self.minimum_change_threshold = minimum_change_threshold
         self.movement_pulse_delay = movement_pulse_delay
         self.coalesce = coalesce
@@ -128,7 +130,11 @@ class PulseEngine:
         # A cancelled pulse or partial write can leave the valve off the last target.
         self._pair_incomplete = True
         pulse_sequence = None
-        if pair == (0, 100) and 0 < previous[0] < self.minimum_change_threshold:
+        if pair == (0, 100) and self.close_pulse_enabled:
+            # Reconcile a stored close directly on startup or source recovery.
+            if self.last_applied is not None and 0 < previous[0] < 100:
+                pulse_sequence = (previous, (100, 0), pair)
+        elif pair == (0, 100) and 0 < previous[0] < self.minimum_change_threshold:
             impulse = (
                 min(100, previous[0] + self.minimum_change_threshold),
                 max(0, previous[1] - self.minimum_change_threshold),

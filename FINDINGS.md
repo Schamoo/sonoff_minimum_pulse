@@ -41,13 +41,28 @@ The underlying mechanism remains unconfirmed.
 | Only Slam-close | Out-of-sync after 3–4 days |
 | 10-point pulses with slam-close | No out-of-sync during the two-week test |
 | 5-point pulses without slam-close | Out-of-sync after 3–4 days |
-| 10-point pulses without slam-close | Test ongoing |
+| 10-point pulses without slam-close | Out-of-sync symptoms reported again on 19 December |
+| 5-point pulses with full slam-close | Next trial, hardware result pending |
 
-After two weeks without synchronization issues using 10-point
-pulses with slam-close, I switched to 5-point to reduce additional valve movement.
+The 5-point trial in December originally disabled slam-close at the
+same time as reducing the pulse size. The next trial keeps full
+slam-close and uses 5-point pulses for small changes in both directions.
 
-I'm now testing 10-point pulses without slam-close to determine
-whether they are sufficient on their own.
+### Living room history, 16–19 December 2026
+
+The opening history contains 11 sequences through 100% to 0% on
+16 December. From 17 December to the end of the export on 19 December,
+all 18 recorded closes went directly to 0% from 24% (14 times),
+25% (twice) or 27% (twice). None qualified for the previous small
+closing pulse, which required a starting opening below 10%.
+
+On 19 December, with a constant 18 °C setpoint, the valve reported
+24% at 07:50 and 0% at 07:59 (CET). Room temperature rose from
+18.1 °C to 18.3 °C during that interval and reached 18.9 °C at 08:14.
+After the next heating cycle it reached 20.6 °C at 10:13 against a
+20 °C setpoint. These overshoots match the reported symptoms.
+Radiator heat retention and unknown water temperatures limit what
+can be inferred about mechanical synchronization from room temperature.
 
 ## Recorded valve travel comparison
 
@@ -133,23 +148,16 @@ Unlike targeted close bumps, the
 [current integration](README.md#how-it-works) addresses small
 adjustments in both directions throughout the valve's operating range.
 
-It no longer uses full slam-close sequences.
+For a close from 24%, the Better Thermostat sequence would be
+`24 → 34 → 0` (44 points of commanded travel) compared with
+`24 → 100 → 0` (176 points) for full slam-close. Both use two
+opening commands. The smaller bump remains a possible follow-up test.
 
 ## Current status
 
-The current trial evaluates whether **10-point pulses alone**
-can maintain synchronization over extended periods.
-
-Observations focus on:
-
-- Long-term synchronization without slam-close.
-- Stability across automatic recalibrations.
-- Reliable closing and subsequent reopening.
-- Consistent heating output at comparable valve positions.
-- Long-term battery consumption.
-
-The 10-point pulse size is based on practical observations,
-not a confirmed hardware requirement.
-
-The minimum effective pulse size and the underlying cause of
+The next trial uses **5-point pulses with full slam-close**.
+The aim is to observe at least two weeks of operation, matching the
+earlier 10-point trial, unless symptoms return sooner. Track closing
+and reopening, heating output at comparable openings, and any
+recalibrations. The minimum effective pulse size and the cause of
 synchronization loss remain unknown.

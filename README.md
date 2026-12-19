@@ -50,26 +50,36 @@ with the last applied pair. Examples show opening / closing in percent.
 
 | Request | Command sequence with default settings |
 | --- | --- |
-| Small increase | 25 / 75 → 37 / 63 → wait 5 s → 27 / 73 |
-| Change of at least 10 points on either side | 25 / 75 → 35 / 65 |
-| Minimum pulse before closing | 4 / 96 → 14 / 86 → wait 5 s → 0 / 100 |
+| Small increase | 25 / 75 → 32 / 68 → wait 5 s → 27 / 73 |
+| Small decrease | 25 / 75 → 19 / 81 → wait 5 s → 24 / 76 |
+| Change of at least 5 points, except full closure | 25 / 75 → 30 / 70 |
+| Full slam-close | 24 / 76 → 100 / 0 → wait 5 s → 0 / 100 |
 
-For small changes, each changed value moves past its target in the
-requested direction, limited to 0–100%. When closing to 0% from a
-positive opening below the threshold, the pulse briefly increases
-the opening before closing the valve.
+When both changes are below the threshold, each changed value moves
+past its target in the requested direction, limited to 0–100%.
+
+Full slam-close takes priority for a new target of 0 / 100 from a
+partially open valve. A newer target cancels the pending close.
+Restoring a closed target at startup or after source recovery skips
+the full opening.
 
 ## Options
 
 | Option | Default | Range |
 | --- | ---: | ---: |
-| Change threshold and pulse size | 10 percentage points | 0–100 |
+| Change threshold and pulse size | 5 percentage points | 0–100 |
+| Full slam-close | On | On / Off |
 | Wait before returning to target | 5 s | 0–300 s |
 | Quiet time after the last change | 2 s | 0–60 s |
 
-A threshold of zero disables pulses. Existing entries keep their
-configured threshold when upgrading. Check **Options** if you
-previously used 5 points.
+**Upgrading for the 5-point trial:** Open **Options**, set the threshold
+to **5**, enable **Full slam-close** and check the delay is **5 seconds**.
+Saved settings take precedence over defaults. Entries without a saved
+slam-close setting now use full slam-close by default.
+
+With full slam-close off, closing from below the threshold still uses
+a small opening pulse equal to the threshold. Set the threshold to zero
+and disable full slam-close to send all targets directly.
 
 Targets survive restarts. Switching valves in an existing entry
 also carries those targets to the new valve.
@@ -91,4 +101,4 @@ These values do not independently measure mechanical valve movement.
 
 ## Status
 
-Long-term testing without slam-close is ongoing.
+Hardware testing of 5-point pulses with full slam-close is pending.

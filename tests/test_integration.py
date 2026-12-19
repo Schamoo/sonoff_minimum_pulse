@@ -73,12 +73,14 @@ async def test_options_default_threshold_and_pulse_delay(hass):
         for key in schema(hass, {}).schema
         if key.schema
         in (
+            "close_pulse_enabled",
             "minimum_change_threshold",
             "movement_pulse_delay",
             COALESCE_DELAY,
         )
     }
-    assert defaults["minimum_change_threshold"] == 10
+    assert defaults["minimum_change_threshold"] == 5
+    assert defaults["close_pulse_enabled"] is True
     assert defaults["movement_pulse_delay"] == 5
     assert defaults[COALESCE_DELAY] == 2
 
@@ -99,6 +101,7 @@ async def test_selected_trv_resolves_its_valve_number_pair(hass, source_numbers)
         {
             DEVICE_ID: opening_row.device_id,
             "minimum_change_threshold": 10,
+            "close_pulse_enabled": False,
             "movement_pulse_delay": 5,
             "coalesce_delay": 2,
         },
@@ -112,6 +115,8 @@ async def test_selected_trv_resolves_its_valve_number_pair(hass, source_numbers)
     assert runtime.config["opening_entity"] == "number.source_open"
     assert runtime.config["closing_entity"] == "number.source_close"
     assert runtime.engine.coalesce == 2
+    assert runtime.engine.minimum_change_threshold == 10
+    assert runtime.engine.close_pulse_enabled is False
 
 
 async def test_retargeted_trv_updates_config_entry_title(hass, source_numbers, monkeypatch):
@@ -217,4 +222,16 @@ async def test_proxy_pair_pulses_on_every_small_change(hass, source_numbers):
     ]
     assert float(hass.states.get(opening).state) == 22
     assert float(hass.states.get(closing).state) == 78
+
+    for entity_id, value in ((opening, 0), (closing, 100)):
+        await hass.services.async_call(
+            "number", "set_value", {"entity_id": entity_id, "value": value}, blocking=True
+        )
+    await asyncio.sleep(0.1)
+    assert source_numbers[8:] == [
+        ("number.source_open", 100),
+        ("number.source_close", 0),
+        ("number.source_open", 0),
+        ("number.source_close", 100),
+    ]
     await hass.config_entries.async_unload(entry.entry_id)
