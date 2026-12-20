@@ -16,7 +16,7 @@ percentage points (pp). Home Assistant (HA) records settings, not physical trave
 | 10-point pulses with slam-close | No out-of-sync during the two-week test |
 | 5-point pulses without slam-close | Out-of-sync after 3–4 days |
 | 10-point pulses without slam-close | Out-of-sync symptoms after about 2 days |
-| 5-point pulses with full slam-close | One unclassified cooling event |
+| 5-point pulses with full slam-close | Suspected sticking during opening in the children's room on 20 Dec |
 | 10-point pulses with BT close bump | Comparison setting, no completed hardware result |
 | **0% minimum pulse, BT bump and automatic correction** | **Target configuration**, results pending |
 
@@ -67,8 +67,11 @@ Quirks set to a fixed 37% would cover all 18 starts. This was not tested.
 | 15:51 | Eco → Comfort. The same 30 → 24 → 29 sequence occurred before and after the intervention. |
 | 15:52–16:11 | At 29%, the TRV sensor rose from 22.5 to 23.0 °C. No subsequent room reading in the export. |
 
-**20 December remains unclassified.** The configuration used 5 pp pulses
-and full slam-close. All 58 completed pairs on 19–20 December summed to
+**Suspected sticking during opening.** The radiator cooled after the
+27 → 33% opening step at 14:01 and warmed again after Eco → Comfort.
+The voltage reading alone cannot confirm a mechanical blockage.
+
+All 58 completed pairs on 19–20 December summed to
 100%. Closing updates followed opening by 209–356 ms. In 27 transitions
 the temporary sum was below 100%. HA timestamps cannot establish the
 firmware's response or the cause of cooling.
@@ -187,7 +190,7 @@ Fixed requests cannot predict controller feedback, motor starts, energy use or w
 | --- | --- |
 | [VTherm 12.1.1][vt] | Sends opening then closing, normally nonblocking. [Repair][repair] checks the configured opening, which may be a proxy. The 3 pp filter holds nonzero changes from −3 to +2 pp and maps targets below 3% to zero. |
 | [Quirks v0.3.0][quirks] | Derives closing from opening. Rechecks later closing deviations after 10 s, up to three repairs per hour. This check alone misses opening-only errors. |
-| [Our engine][engine] | After 2 s of quiet, awaits opening then closing. Checks both HA numbers after 5 s. Errors over 1 pp allow two direct retries. No bump on startup, recovery or an interrupted pair. |
+| [Our engine][engine] | After a restart, reconnection or interrupted write, closing skips only the BT bump. Both HA values are checked 5 s after writing, with up to two retries for errors over 1 pp. |
 | [Original helper][slam] | Cancelling at 100 / 0 could skip restoration of the previous pair. Two hot bathroom incidents required resync, with no paired trace to confirm this path. [Flow at 0 / 100][flow] was also reported without the helper. |
 | [BT 2.0.1][bt] | Allows 1 pp requests. The usual 30 s write interval and 5 pp readback tolerance serve different purposes. [Write-order changes][order] addressed [ZHA timeouts][zha]. Applicability to Zigbee2MQTT is unknown. |
 | [BT field reports][reports] | Incomplete closure also occurred with [opening-only control][opening]. The [early success report][early] predates the [travel analysis][travel] and [low-target bump][bump]. |
