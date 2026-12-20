@@ -48,7 +48,7 @@ class Rig:
 
 @pytest.fixture
 async def rig():
-    instance = Rig()
+    instance = Rig(minimum_change_threshold=5)
     await instance.start()
     yield instance
     await instance.engine.stop()
@@ -118,24 +118,6 @@ async def test_threshold_or_larger_change_is_direct(rig, opening, closing):
     assert rig.calls == [("opening", opening), ("closing", closing)]
 
 
-@pytest.mark.parametrize("opening", [4, 24, 27, 99])
-async def test_full_slam_close(opening):
-    instance = Rig(opening=opening, closing=100 - opening)
-    await instance.start()
-    try:
-        instance.engine.request("opening", 0)
-        instance.engine.request("closing", 100)
-        await instance.settle()
-        assert instance.calls == [
-            ("opening", 100),
-            ("closing", 0),
-            ("opening", 0),
-            ("closing", 100),
-        ]
-    finally:
-        await instance.engine.stop()
-
-
 @pytest.mark.parametrize("opening", [0, 4, 24])
 async def test_stored_close_never_opens_on_start(opening):
     instance = Rig(opening=0, closing=100)
@@ -156,16 +138,17 @@ async def test_recovery_reconciles_close_directly(rig):
     assert rig.calls == [("opening", 0), ("closing", 100)]
 
 
-async def test_disabled_slam_close_keeps_small_bump():
-    instance = Rig(opening=4, closing=96, close_pulse_enabled=False)
+@pytest.mark.parametrize("threshold", [0, 5, 10])
+async def test_bt_bump_is_independent_of_threshold(threshold):
+    instance = Rig(opening=4, closing=96, minimum_change_threshold=threshold)
     await instance.start()
     try:
         instance.engine.request("opening", 0)
         instance.engine.request("closing", 100)
         await instance.settle()
         assert instance.calls == [
-            ("opening", 9),
-            ("closing", 91),
+            ("opening", 14),
+            ("closing", 86),
             ("opening", 0),
             ("closing", 100),
         ]
@@ -173,20 +156,7 @@ async def test_disabled_slam_close_keeps_small_bump():
         await instance.engine.stop()
 
 
-@pytest.mark.parametrize("opening", [5, 24])
-async def test_close_bump_is_not_run_at_or_above_threshold(opening):
-    instance = Rig(opening=opening, closing=100 - opening, close_pulse_enabled=False)
-    await instance.start()
-    try:
-        instance.engine.request("opening", 0)
-        instance.engine.request("closing", 100)
-        await instance.settle()
-        assert instance.calls == [("opening", 0), ("closing", 100)]
-    finally:
-        await instance.engine.stop()
-
-
-async def test_new_opening_target_cancels_slam_close_and_restores_target():
+async def test_new_opening_target_cancels_bt_bump_and_restores_target():
     instance = Rig(opening=4, closing=96)
     await instance.start()
     try:
@@ -194,14 +164,14 @@ async def test_new_opening_target_cancels_slam_close_and_restores_target():
         instance.engine.request("opening", 0)
         instance.engine.request("closing", 100)
         await asyncio.sleep(0.015)
-        assert instance.calls == [("opening", 100), ("closing", 0)]
+        assert instance.calls == [("opening", 14), ("closing", 86)]
 
         instance.engine.request("opening", 20)
         instance.engine.request("closing", 80)
         await asyncio.sleep(0.12)
         assert instance.calls == [
-            ("opening", 100),
-            ("closing", 0),
+            ("opening", 14),
+            ("closing", 86),
             ("opening", 20),
             ("closing", 80),
         ]
@@ -211,7 +181,7 @@ async def test_new_opening_target_cancels_slam_close_and_restores_target():
 
 @pytest.mark.parametrize(
     "start,target,impulse",
-    [((98, 2), (99, 1), (100, 0)), ((2, 98), (1, 99), (0, 100))],
+    [((98, 2), (99, 1), (100, 0)), ((8, 92), (6, 94), (0, 100))],
 )
 async def test_impulse_is_clamped(start, target, impulse):
     instance = Rig(opening=start[0], closing=start[1])
@@ -283,7 +253,7 @@ async def test_return_to_previous_target_during_pulse_restores_pair(rig):
 
 
 async def test_stopping_during_pulse_wait_restores_requested_pair():
-    instance = Rig()
+    instance = Rig(minimum_change_threshold=5)
     await instance.start()
     instance.engine.movement_pulse_delay = 0.08
     instance.engine.request("opening", 21)
@@ -326,3 +296,46 @@ async def test_rapid_requests_coalesce_to_latest_pair(rig):
         rig.engine.request("closing", 100 - value)
     await rig.settle()
     assert rig.calls == [("opening", 99), ("closing", 1)]
+
+
+@pytest.mark.parametrize(
+    "start,target,impulse",
+    [
+        (27, 0, 37),
+        (4, 0, 14),
+        (6, 5, 16),
+        (89, 0, 99),
+        (90, 0, None),
+        (100, 5, None),
+        (27, 6, None),
+        (27, 28, 38),
+        (27, 26, 16),
+        (0, 30, None),
+    ],
+)
+async def test_default_bt_bump_and_minimum_pulses(start, target, impulse):
+    rig = Rig(opening=start, closing=100 - start)
+    await rig.start()
+    try:
+        rig.engine.request("opening", target)
+        rig.engine.request("closing", 100 - target)
+        await rig.settle()
+        expected = []
+        if impulse is not None:
+            expected.extend([("opening", impulse), ("closing", 100 - impulse)])
+        assert rig.calls == expected + [("opening", target), ("closing", 100 - target)]
+        assert rig.saved == {"opening": target, "closing": 100 - target}
+    finally:
+        await rig.engine.stop()
+
+
+async def test_superseding_close_does_not_repeat_bt_bump(rig):
+    rig.engine.movement_pulse_delay = 5
+    rig.engine.request("opening", 5)
+    rig.engine.request("closing", 95)
+    await rig.settle()
+    assert rig.calls == [("opening", 30), ("closing", 70)]
+    rig.engine.request("opening", 0)
+    rig.engine.request("closing", 100)
+    await rig.settle()
+    assert rig.calls[2:] == [("opening", 0), ("closing", 100)]

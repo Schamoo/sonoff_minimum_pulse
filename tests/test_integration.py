@@ -73,14 +73,12 @@ async def test_options_default_threshold_and_pulse_delay(hass):
         for key in schema(hass, {}).schema
         if key.schema
         in (
-            "close_pulse_enabled",
             "minimum_change_threshold",
             "movement_pulse_delay",
             COALESCE_DELAY,
         )
     }
-    assert defaults["minimum_change_threshold"] == 5
-    assert defaults["close_pulse_enabled"] is True
+    assert defaults["minimum_change_threshold"] == 10
     assert defaults["movement_pulse_delay"] == 5
     assert defaults[COALESCE_DELAY] == 2
 
@@ -116,7 +114,6 @@ async def test_selected_trv_resolves_its_valve_number_pair(hass, source_numbers)
     assert runtime.config["closing_entity"] == "number.source_close"
     assert runtime.engine.coalesce == 2
     assert runtime.engine.minimum_change_threshold == 10
-    assert runtime.engine.close_pulse_enabled is False
 
 
 async def test_retargeted_trv_updates_config_entry_title(hass, source_numbers, monkeypatch):
@@ -229,9 +226,42 @@ async def test_proxy_pair_pulses_on_every_small_change(hass, source_numbers):
         )
     await asyncio.sleep(0.1)
     assert source_numbers[8:] == [
-        ("number.source_open", 100),
-        ("number.source_close", 0),
+        ("number.source_open", 32),
+        ("number.source_close", 68),
         ("number.source_open", 0),
         ("number.source_close", 100),
     ]
     await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("legacy_mode", ["full_slam", "minimum_only"])
+async def test_legacy_modes_use_fixed_bt_bump(hass, source_numbers, legacy_mode):
+    legacy = {
+        "opening_entity": "number.source_open",
+        "closing_entity": "number.source_close",
+        "minimum_change_threshold": 5,
+        "movement_pulse_delay": 0,
+        "close_pulse_enabled": True,
+    }
+    entry = MockConfigEntry(domain=DOMAIN, data=legacy, options={"close_mode": legacy_mode})
+    for required in (True, False):
+        fields = schema(hass, entry.data | entry.options, required=required).schema
+        assert {field.schema for field in fields} == {
+            DEVICE_ID,
+            "minimum_change_threshold",
+            "movement_pulse_delay",
+            COALESCE_DELAY,
+        }
+    runtime = PulseRuntime(hass, entry, {})
+    assert runtime.engine.minimum_change_threshold == 5
+    await runtime.engine._apply()
+    runtime.engine.request("opening", 0)
+    runtime.engine.request("closing", 100)
+    await runtime.engine._apply()
+    assert source_numbers == [
+        ("number.source_open", 30),
+        ("number.source_close", 70),
+        ("number.source_open", 0),
+        ("number.source_close", 100),
+    ]
+    await runtime.close()

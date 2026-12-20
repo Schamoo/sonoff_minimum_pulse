@@ -7,10 +7,8 @@ CLOSING_ENTITY = "closing_entity"
 MINIMUM_CHANGE_THRESHOLD = "minimum_change_threshold"
 MOVEMENT_PULSE_DELAY = "movement_pulse_delay"
 COALESCE_DELAY = "coalesce_delay"
-CLOSE_PULSE_ENABLED = "close_pulse_enabled"
 DEFAULTS = {
-    CLOSE_PULSE_ENABLED: True,
-    MINIMUM_CHANGE_THRESHOLD: 5,
+    MINIMUM_CHANGE_THRESHOLD: 10,
     MOVEMENT_PULSE_DELAY: 5,
     COALESCE_DELAY: 2,
 }

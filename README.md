@@ -50,36 +50,35 @@ with the last applied pair. Examples show opening / closing in percent.
 
 | Request | Command sequence with default settings |
 | --- | --- |
-| Small increase | 25 / 75 → 32 / 68 → wait 5 s → 27 / 73 |
-| Small decrease | 25 / 75 → 19 / 81 → wait 5 s → 24 / 76 |
-| Change of at least 5 points, except full closure | 25 / 75 → 30 / 70 |
-| Full slam-close | 24 / 76 → 100 / 0 → wait 5 s → 0 / 100 |
+| Small increase | 27 / 73 → 38 / 62 → wait 5 s → 28 / 72 |
+| Small decrease | 27 / 73 → 16 / 84 → wait 5 s → 26 / 74 |
+| Large change away from closed | 0 / 100 → 27 / 73 |
+| BT bump before closing | 27 / 73 → 37 / 63 → wait 5 s → 0 / 100 |
 
 When both changes are below the threshold, each changed value moves
 past its target in the requested direction, limited to 0–100%.
-
-Full slam-close takes priority for a new target of 0 / 100 from a
-partially open valve. A newer target cancels the pending close.
-Restoring a closed target at startup or after source recovery skips
-the full opening.
+A close bump takes priority over an ordinary movement pulse.
+New targets cancel pending returns. Stored closes at startup and
+source recovery go directly to the target.
 
 ## Options
 
 | Option | Default | Range |
 | --- | ---: | ---: |
-| Change threshold and pulse size | 5 percentage points | 0–100 |
-| Full slam-close | On | On / Off |
+| Change threshold and pulse size | 10 percentage points | 0–100 |
 | Wait before returning to target | 5 s | 0–300 s |
 | Quiet time after the last change | 2 s | 0–60 s |
 
-**Upgrading for the 5-point trial:** Open **Options**, set the threshold
-to **5**, enable **Full slam-close** and check the delay is **5 seconds**.
-Saved settings take precedence over defaults. Entries without a saved
-slam-close setting now use full slam-close by default.
+The **BT bump** follows [Better Thermostat #3029](https://github.com/KartoffelToby/better_thermostat/pull/3029).
+When decreasing from below 90% to 5% or less, the valve briefly opens
+10 points above the previous opening, then moves to the requested target.
+From 90% or more, it closes directly to the low target. A zero threshold
+disables ordinary movement pulses and leaves the BT bump active.
 
-With full slam-close off, closing from below the threshold still uses
-a small opening pulse equal to the threshold. Set the threshold to zero
-and disable full slam-close to send all targets directly.
+**Upgrading:** All entries now use the BT bump automatically. Previous
+slam-close and closing mode settings are ignored. Saved pulse thresholds
+and delays are preserved. For the 10-point trial, set the threshold to
+**10** and the delay to **5 seconds** in **Options**.
 
 Targets survive restarts. Switching valves in an existing entry
 also carries those targets to the new valve.
@@ -101,4 +100,4 @@ These values do not independently measure mechanical valve movement.
 
 ## Status
 
-Hardware testing of 5-point pulses with full slam-close is pending.
+Hardware testing of 10-point pulses with the BT bump is pending.

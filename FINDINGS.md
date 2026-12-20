@@ -42,11 +42,12 @@ The underlying mechanism remains unconfirmed.
 | 10-point pulses with slam-close | No out-of-sync during the two-week test |
 | 5-point pulses without slam-close | Out-of-sync after 3–4 days |
 | 10-point pulses without slam-close | Out-of-sync symptoms after about 2 days |
-| 5-point pulses with full slam-close | Next trial, hardware result pending |
+| 5-point pulses with full slam-close | One unclassified cooling event |
+| 10-point pulses with BT close bump | Next trial, hardware results pending |
 
 The 5-point trial in December originally disabled slam-close at the
-same time as reducing the pulse size. The next trial keeps full
-slam-close and uses 5-point pulses for small changes in both directions.
+same time as reducing the pulse size. The later trial restored full
+slam-close and used 5-point pulses for small changes in both directions.
 
 ### Living room history, 16–19 December 2026
 
@@ -151,13 +152,89 @@ adjustments in both directions throughout the valve's operating range.
 For a close from 24%, the Better Thermostat sequence would be
 `24 → 34 → 0` (44 points of commanded travel) compared with
 `24 → 100 → 0` (176 points) for full slam-close. Both use two
-opening commands. The smaller bump remains a possible follow-up test.
+opening commands. The next trial uses the smaller bump.
+
+## Children's room, 20 December 2026
+
+With 5-point pulses and full slam-close, the room cooled from 20.0 °C
+to 19.3 °C. The radiator reportedly warmed again after an Eco / Comfort
+cycle at 15:51 CET. The same 30 → 24 → 29 opening sequence appeared
+before and after the cycle. The TRV sensor rose from 22.5 °C at
+15:52 to 23.0 °C at 16:11 while the reported opening held at 29%.
+The room sensor had no further readings in the export. This incident
+remains unclassified.
+
+All 58 completed pairs in the 19–20 December export summed to 100%.
+HA recorded closing updates 209–356 ms after opening updates. In 27
+transitions the new opening and previous closing briefly summed to
+less than 100%. The two values configure different operating states.
+The timestamps cannot show how the firmware processed the writes or
+establish that the intermediate values caused the cooling.
+
+[Zigbee2MQTT optimistic updates](https://www.zigbee2mqtt.io/guide/configuration/devices-groups.html#optimistic)
+can publish commanded values before device confirmation. For the next
+incident, compare explicit read responses before and after the Eco cycle
+with radiator and supply temperatures and the boiler or pump state.
+
+## Motor voltage and commanded travel, 12–20 December 2026
+
+The children's room export covers 12 December at 16:24 through
+20 December at 16:28 CET. For each recognizable pulse, the first
+motor voltage update after the intermediate opening was matched to
+that movement. The direction is that of the initial move.
+
+| Pulse | Direction | Samples | Median (mV) | Range (mV) |
+| --- | --- | ---: | ---: | ---: |
+| 5 points | Opening | 19 | 1,465 | 1,161–3,511 |
+| 10 points | Opening | 12 | 1,192 | 1,134–1,315 |
+| 5 points | Closing | 31 | 1,601 | 1,590–1,666 |
+| 10 points | Closing | 30 | 1,623 | 1,589–1,657 |
+
+Four of the 19 opening pulses of 5 points exceeded 2,000 mV. All four
+started at 26% or 27%. The 10-point opening pulses showed less variation,
+but the starting positions and calibration values differed between trials.
+Closing steps changed from 289 to 277, 278, 273 and finally 271.
+[Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/TRVZB.html) reports
+motor running voltage in mV. No validated stall threshold is available
+for this measurement. The readings alone cannot establish motor load,
+wear or synchronization loss.
+
+### Replay of the same controller targets
+
+We replayed the recorded VTherm opening requests with complementary
+closing targets, a 2-second quiet time and a 5-second pulse delay.
+Each uninterrupted segment starts at its first known target. No travel
+is inferred across unavailable or unknown states. New requests can
+cancel pending returns. The replay includes 48 close sequences.
+
+| Minimum pulse | Closing strategy | Commanded travel (pp) | Opening changes |
+| --- | --- | ---: | ---: |
+| Off | Full slam-close | 9,819 | 247 |
+| 5 points | Full slam-close | 10,799 | 345 |
+| 10 points | Full slam-close | 11,779 | 345 |
+| 10 points | BT bump, full slam-close every fifth close (simulation only) | 6,847 | 345 |
+| **10 points** | **BT bump** | **5,701** | **345** |
+| 5 points | BT bump | 4,721 | 345 |
+| Off | BT bump | 3,741 | 247 |
+
+At 10 points the BT bump reduced commanded travel by **51.6%** compared
+with full slam-close. Compared with 5 points and full slam-close, the
+reduction was **47.2%**. Each pair counts once, using the absolute change
+in opening. All three 10-point strategies requested the same number of moves.
+For example, closing from 27% costs 47 points via 37% and 173 via 100%.
+
+These are estimates for fixed controller requests. The replay cannot
+predict how a different valve response would change later requests,
+actual motor starts, battery consumption or service life.
 
 ## Current status
 
-The next trial uses **5-point pulses with full slam-close**.
-The aim is to observe at least two weeks of operation, matching the
-earlier 10-point trial, unless symptoms return sooner. Track closing
-and reopening, heating output at comparable openings, and any
-recalibrations. The minimum effective pulse size and the cause of
-synchronization loss remain unknown.
+The next hardware trial uses **10-point minimum pulses and a BT bump**
+with a 5-second delay. A decrease from below 90% to 5% or less first
+adds 10 points to the previous opening. There is no scheduled full
+slam-close. Keep the existing calibration and record any changes.
+
+Observe for at least two weeks unless symptoms recur. Compare reported
+temperatures and motor voltage at similar openings, and check closing
+and reopening. The key question is whether the smaller close bump
+maintains synchronization as reliably as the previous full slam-close.

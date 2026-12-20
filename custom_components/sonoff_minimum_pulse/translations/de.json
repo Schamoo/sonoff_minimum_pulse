@@ -7,11 +7,10 @@
         "data": {
           "device_id": "Physisches Sonoff-TRV",
           "minimum_change_threshold": "Mindeständerung und Impulsgröße (%)",
-          "close_pulse_enabled": "Full Slam Close (vor dem Schließen auf 100 % öffnen)",
           "movement_pulse_delay": "Bewegungsimpuls-Verzögerung (Sekunden)",
           "coalesce_delay": "Befehle zusammenfassen (Sekunden)"
         },
-        "description": "Nutze die Impuls-Entitäten als Thermostatziele. Full Slam Close verwendet dieselbe Verzögerung wie kleine Bewegungsimpulse."
+        "description": "Nutze die Impuls-Entitäten als Thermostatziele. Beim Schließen von unter 90 % auf 5 % oder weniger öffnet das Ventil kurz um 10 Prozentpunkte weiter. Dieser BT-Bump bleibt auch bei einer Mindeständerung von 0 % aktiv."
       }
     },
     "error": {
@@ -30,10 +29,10 @@
         "data": {
           "device_id": "Physisches Sonoff-TRV",
           "minimum_change_threshold": "Mindeständerung und Impulsgröße (%)",
-          "close_pulse_enabled": "Full Slam Close (vor dem Schließen auf 100 % öffnen)",
           "movement_pulse_delay": "Bewegungsimpuls-Verzögerung (Sekunden)",
           "coalesce_delay": "Befehle zusammenfassen (Sekunden)"
-        }
+        },
+        "description": "Beim Schließen von unter 90 % auf 5 % oder weniger öffnet das Ventil kurz um 10 Prozentpunkte weiter. Dieser BT-Bump bleibt auch bei einer Mindeständerung von 0 % aktiv."
       }
     },
     "error": {
