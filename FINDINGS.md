@@ -238,3 +238,16 @@ Observe for at least two weeks unless symptoms recur. Compare reported
 temperatures and motor voltage at similar openings, and check closing
 and reopening. The key question is whether the smaller close bump
 maintains synchronization as reliably as the previous full slam-close.
+
+
+### Distinguishing write errors from mechanical drift
+
+On 14 December at 17:15 CET, VTherm requested 28% in the children's
+room. HA briefly recorded 28 / 72 and then 0 / 72 until 17:49.
+A delayed report or another writer could also explain the sequence.
+
+During the next trial, correlate the automatic correction counter and
+log entries with heating symptoms. Each retry adds direct writes that
+the travel simulation above excludes. A zero count only means no
+corrections were attempted. The five-second checks cannot detect every
+late update or verify the mechanical position.

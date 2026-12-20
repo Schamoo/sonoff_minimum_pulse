@@ -83,20 +83,36 @@ and delays are preserved. For the 10-point trial, set the threshold to
 Targets survive restarts. Switching valves in an existing entry
 also carries those targets to the new valve.
 
+## Automatic correction
+
+Five seconds after the final write, the integration checks both physical
+number states in Home Assistant. If either differs from its target by more
+than one percentage point, it writes both targets directly, without a pulse
+or close bump. It checks again after five seconds, with at most two retries
+per command. A new target cancels the pending check. If a number is
+unavailable, reconciliation waits for source recovery.
+
+Each attempt logs the valve name, expected pair and reported pair. A
+persistent mismatch after the second retry logs an error. When testing
+manually, use the proxy numbers. A change to a physical number during
+the verification window can be overwritten.
+
+The check uses cached Home Assistant states and sends no extra read
+requests. Optimistic device updates can hide a missed command. A match
+cannot confirm the mechanical valve position.
+
 ## Entities
 
 | Entity | Purpose |
 | --- | --- |
 | Pulse opening degree | Controller opening target |
 | Pulse closing degree | Controller closing target |
-| Physical opening degree | TRV monitoring and manual control |
-| Physical closing degree | TRV monitoring and manual control |
+| Automatic correction attempts | Diagnostic count of direct retries, including failed attempts |
 
 Pulse entities expose the requested targets without temporary pulse
-positions. Physical entities mirror the TRV's number entities,
-including intermediate pulse values, and allow direct manual control.
-
-These values do not independently measure mechanical valve movement.
+positions. The TRV's existing number entities show reported positions.
+The diagnostic counter survives restarts and resets when the entry
+is switched to a different valve.
 
 ## Status
 

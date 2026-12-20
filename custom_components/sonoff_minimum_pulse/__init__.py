@@ -21,7 +21,7 @@ from .const import (
 from .discovery import configured_device_id, discover_trvs
 from .engine import PulseEngine, percentage
 
-PLATFORMS = [Platform.NUMBER]
+PLATFORMS = [Platform.NUMBER, Platform.SENSOR]
 
 
 class PulseRuntime:
@@ -48,6 +48,8 @@ class PulseRuntime:
             self.read,
             self.write,
             self.persist,
+            valve_name=entry.title,
+            corrections=saved.get("corrections", 0) if saved.get(DEVICE_ID) == device_id else 0,
             opening=saved.get("opening"),
             closing=saved.get("closing"),
             coalesce=self.config[COALESCE_DELAY],
@@ -72,7 +74,9 @@ class PulseRuntime:
 
     async def persist(self):
         async with self.save_lock:
-            await self.store.async_save(self.engine.snapshot())
+            await self.store.async_save(
+                self.engine.snapshot() | {DEVICE_ID: self.config.get(DEVICE_ID)}
+            )
         self.notify()
 
     @callback

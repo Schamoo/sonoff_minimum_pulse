@@ -52,6 +52,11 @@
       "pulse_closing": {
         "name": "Puls-Schließgrad"
       }
+    },
+    "sensor": {
+      "corrections": {
+        "name": "Automatische Korrekturversuche"
+      }
     }
   }
 }

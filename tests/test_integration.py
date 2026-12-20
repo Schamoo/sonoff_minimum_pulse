@@ -147,7 +147,7 @@ async def test_retargeted_trv_updates_config_entry_title(hass, source_numbers, m
     reload.assert_awaited_once_with(entry.entry_id)
 
 
-async def test_setup_exposes_only_pulse_target_numbers(hass, source_numbers):
+async def test_setup_exposes_pulse_targets_and_diagnostic_sensor(hass, source_numbers):
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={
@@ -167,7 +167,11 @@ async def test_setup_exposes_only_pulse_target_numbers(hass, source_numbers):
     assert {row.unique_id for row in entities} == {
         f"{entry.entry_id}_opening",
         f"{entry.entry_id}_closing",
+        f"{entry.entry_id}_corrections",
     }
+    sensor = next(row for row in entities if row.domain == "sensor")
+    assert sensor.entity_category == "diagnostic"
+    assert hass.states.get(sensor.entity_id).state == "0"
     assert hass.states.get("number.source_open") is not None
     assert hass.states.get("number.source_close") is not None
     await hass.config_entries.async_unload(entry.entry_id)
@@ -265,3 +269,33 @@ async def test_legacy_modes_use_fixed_bt_bump(hass, source_numbers, legacy_mode)
         ("number.source_close", 100),
     ]
     await runtime.close()
+
+
+async def test_correction_sensor_persists_across_reload(hass, source_numbers, monkeypatch):
+    monkeypatch.setattr("custom_components.sonoff_minimum_pulse.engine.VERIFY_DELAY", 0.05)
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            "opening_entity": "number.source_open",
+            "closing_entity": "number.source_close",
+            "coalesce_delay": 0.003,
+        },
+    )
+    entry.add_to_hass(hass)
+    hass.set_state(CoreState.running)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+    sensor = registry.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_corrections")
+    runtime = entry.runtime_data
+    runtime.engine.request("opening", 30)
+    runtime.engine.request("closing", 70)
+    await asyncio.sleep(0.03)
+    hass.states.async_set("number.source_close", "75")
+    await asyncio.sleep(0.15)
+    assert source_numbers == [("number.source_open", 30), ("number.source_close", 70)] * 2
+    assert hass.states.get(sensor).state == "1"
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(sensor).state == "1"
+    await hass.config_entries.async_unload(entry.entry_id)

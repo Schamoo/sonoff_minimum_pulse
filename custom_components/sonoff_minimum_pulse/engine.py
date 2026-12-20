@@ -7,6 +7,10 @@ from collections.abc import Awaitable, Callable
 
 _LOGGER = logging.getLogger(__name__)
 
+VERIFY_DELAY = 5
+POSITION_TOLERANCE = 1
+MAX_CORRECTIONS = 2
+
 
 def percentage(value):
     """Return a finite percentage in range, or None for invalid input."""
@@ -26,6 +30,8 @@ class PulseEngine:
         write,
         persist,
         *,
+        valve_name="TRV",
+        corrections=0,
         opening=None,
         closing=None,
         minimum_change_threshold=10,
@@ -35,11 +41,13 @@ class PulseEngine:
     ):
         self.read: Callable[[], tuple] = read
         self.write: Callable[[str, float], Awaitable] = write
-        self.persist: Callable[[dict], Awaitable] = persist
+        self.persist: Callable[[], Awaitable] = persist
         self.minimum_change_threshold = minimum_change_threshold
         self.movement_pulse_delay = movement_pulse_delay
         self.coalesce = coalesce
         self.timeout = timeout
+        self.valve_name = valve_name
+        self.corrections = corrections
         self.opening = percentage(opening)
         self.closing = percentage(closing)
         self.revision = 0
@@ -53,7 +61,11 @@ class PulseEngine:
 
     def snapshot(self):
         """Persist requested values, not the temporary physical pulse."""
-        return {"opening": self.opening, "closing": self.closing}
+        return {
+            "opening": self.opening,
+            "closing": self.closing,
+            "corrections": self.corrections,
+        }
 
     def start(self, create_task=asyncio.create_task):
         self.task = create_task(self.run())
@@ -204,6 +216,66 @@ class PulseEngine:
                     target[1],
                 )
                 _LOGGER.info(message)
+            return pair
+
+    async def _verify_target(self, pair, revision):
+        """Check settled HA number states in the same worker that writes pulses."""
+        for attempt in range(MAX_CORRECTIONS + 1):
+            if self.stopped or revision != self.revision:
+                return
+            try:
+                await asyncio.wait_for(self.wake.wait(), VERIFY_DELAY)
+                return  # New demand, recovery or shutdown.
+            except TimeoutError:
+                pass
+            if self.stopped or revision != self.revision or self.wake.is_set():
+                return
+
+            reported = self.read()
+            if None in reported:
+                _LOGGER.warning("%s: valve feedback unavailable for %s", self.valve_name, pair)
+                return  # The source recovery event will reconcile the pair.
+            if all(
+                abs(actual - target) <= POSITION_TOLERANCE
+                for actual, target in zip(reported, pair, strict=True)
+            ):
+                self.last_applied = pair
+                self._pair_incomplete = False
+                self._apply_failed = False
+                return
+            if attempt == MAX_CORRECTIONS:
+                _LOGGER.error(
+                    "%s: opening/closing still mismatched after %d corrections, "
+                    "expected %s, reported %s",
+                    self.valve_name,
+                    attempt,
+                    pair,
+                    reported,
+                )
+                return
+
+            _LOGGER.warning(
+                "%s: opening/closing mismatch, expected %s, reported %s, correction %d/%d",
+                self.valve_name,
+                pair,
+                reported,
+                attempt + 1,
+                MAX_CORRECTIONS,
+            )
+            self.corrections += 1
+            self._pair_incomplete = True
+            try:
+                await self._write("opening", pair[0])
+                if revision != self.revision or self.wake.is_set():
+                    return
+                await self._write("closing", pair[1])
+                if revision == self.revision:
+                    self.last_applied = pair
+                    self._pair_incomplete = False
+            except Exception:
+                _LOGGER.exception("%s: correction write failed", self.valve_name)
+            finally:
+                await self.persist()
 
     def _log_pulse_cancelled(self, pair):
         _LOGGER.info(
@@ -235,9 +307,15 @@ class PulseEngine:
             self.wake.clear()
             self._apply_failed = False
             try:
-                await self._apply()
+                pair = await self._apply()
             except Exception:
                 self._apply_failed = True
-                _LOGGER.exception("Pulse command failed; retry on demand or source recovery")
+                _LOGGER.exception("%s: Pulse command failed", self.valve_name)
+                pair = (self.opening, self.closing) if self._pair_incomplete else None
+            if pair is not None:
+                try:
+                    await self._verify_target(pair, revision)
+                except Exception:
+                    _LOGGER.exception("%s: valve verification failed", self.valve_name)
             if self.revision != revision:
                 self.wake.set()

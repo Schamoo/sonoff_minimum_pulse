@@ -324,7 +324,7 @@ async def test_default_bt_bump_and_minimum_pulses(start, target, impulse):
         if impulse is not None:
             expected.extend([("opening", impulse), ("closing", 100 - impulse)])
         assert rig.calls == expected + [("opening", target), ("closing", 100 - target)]
-        assert rig.saved == {"opening": target, "closing": 100 - target}
+        assert rig.saved == {"opening": target, "closing": 100 - target, "corrections": 0}
     finally:
         await rig.engine.stop()
 
@@ -339,3 +339,119 @@ async def test_superseding_close_does_not_repeat_bt_bump(rig):
     rig.engine.request("closing", 100)
     await rig.settle()
     assert rig.calls[2:] == [("opening", 0), ("closing", 100)]
+
+
+@pytest.fixture
+def fast_check(monkeypatch):
+    monkeypatch.setattr("custom_components.sonoff_minimum_pulse.engine.VERIFY_DELAY", 0.02)
+
+
+@pytest.mark.parametrize("kind", ["opening", "closing"])
+async def test_correct_dropped_final_write_without_repeating_bump(rig, fast_check, kind, caplog):
+    async def drop_once(key, value):
+        if key == kind and value == (0 if key == "opening" else 100):
+            rig.calls.append((key, value))
+            rig.engine.write = rig.write
+            return
+        await rig.write(key, value)
+
+    rig.engine.valve_name = "Kinderzimmer"
+    rig.engine.write = drop_once
+    rig.engine.request("opening", 0)
+    rig.engine.request("closing", 100)
+    await asyncio.sleep(0.13)
+    close = [("opening", 0), ("closing", 100)]
+    assert rig.calls == [("opening", 30), ("closing", 70)] + close * 2
+    assert rig.physical == [0, 100]
+    assert rig.saved["corrections"] == 1
+    assert "Kinderzimmer" in caplog.text
+    assert "reported" in caplog.text
+
+
+@pytest.mark.parametrize("reported", [(31, 69), (29, 71), (30, 70), (None, 70)])
+async def test_no_retry_within_tolerance_or_unavailable(rig, fast_check, reported):
+    rig.engine.request("opening", 30)
+    rig.engine.request("closing", 70)
+    await asyncio.sleep(0.012)
+    rig.physical[:] = reported
+    await rig.settle()
+    assert rig.calls == [("opening", 30), ("closing", 70)]
+    assert rig.engine.corrections == 0
+
+
+async def test_persistent_mismatch_stops_after_two_attempts(rig, fast_check, caplog):
+    async def ignore(kind, value):
+        rig.calls.append((kind, value))
+
+    rig.engine.write = ignore
+    rig.engine.request("opening", 30)
+    rig.engine.request("closing", 70)
+    await asyncio.sleep(0.16)
+    assert rig.calls == [("opening", 30), ("closing", 70)] * 3
+    assert rig.saved["corrections"] == 2
+    assert "still mismatched" in caplog.text
+
+
+async def test_verify_skips_superseded_target(rig, fast_check):
+    rig.engine.request("opening", 30)
+    rig.engine.request("closing", 70)
+    await asyncio.sleep(0.012)
+    rig.physical[:] = [20, 80]
+    rig.engine.request("opening", 40)
+    rig.engine.request("closing", 60)
+    await rig.settle()
+    assert rig.calls == [("opening", 30), ("closing", 70), ("opening", 40), ("closing", 60)]
+    assert rig.engine.corrections == 0
+
+
+async def test_new_target_interrupts_correction_between_writes(rig, fast_check):
+    async def change_during_retry(kind, value):
+        await rig.write(kind, value)
+        if len(rig.calls) == 2:
+            rig.physical[1] = 80
+        if len(rig.calls) == 3:
+            rig.engine.request("opening", 40)
+            rig.engine.request("closing", 60)
+
+    rig.engine.write = change_during_retry
+    rig.engine.request("opening", 30)
+    rig.engine.request("closing", 70)
+    await asyncio.sleep(0.12)
+    assert rig.calls[2:] == [("opening", 30), ("opening", 40), ("closing", 60)]
+    assert rig.saved["corrections"] == 1
+
+
+async def test_failed_closing_service_corrected_directly(rig, fast_check):
+    async def fail_once(kind, value):
+        if kind == "closing":
+            rig.engine.write = rig.write
+            raise TimeoutError
+        await rig.write(kind, value)
+
+    rig.engine.write = fail_once
+    rig.engine.request("opening", 30)
+    rig.engine.request("closing", 70)
+    await asyncio.sleep(0.12)
+    assert rig.calls == [("opening", 30), ("opening", 30), ("closing", 70)]
+    assert rig.saved["corrections"] == 1
+    assert rig.engine.last_applied == (30, 70)
+
+
+async def test_correction_suppressed_during_pulse_and_stop(rig, fast_check):
+    rig.engine.movement_pulse_delay = 5
+    rig.engine.request("opening", 0)
+    rig.engine.request("closing", 100)
+    await rig.settle()
+    assert rig.calls == [("opening", 30), ("closing", 70)]
+    await rig.engine.stop()
+    assert rig.calls[2:] == [("opening", 0), ("closing", 100)]
+    assert rig.engine.corrections == 0
+
+
+async def test_failed_corrections_are_bounded(rig, fast_check, caplog):
+    rig.fail = True
+    rig.engine.request("opening", 40)
+    await asyncio.sleep(0.16)
+    assert rig.calls == [("opening", 40)] * 3
+    assert rig.saved["corrections"] == 2
+    assert "still mismatched" in caplog.text
