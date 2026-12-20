@@ -1,253 +1,232 @@
-# Sonoff TRVZB Findings
+# Sonoff TRVZB findings
 
-## Setup and observations
+**Objective** — Test whether **0% minimum pulse** with the Better Thermostat
+(BT) close bump and automatic correction maintains stable heating. Results pending.
 
-- Sonoff TRVZB, firmware 1.4.9
-- Versatile Thermostat (VTherm)
-- SmartPI with Valve Curve Linearization
-- Cast-iron radiators
+**Setup** — TRVZB firmware 1.4.9, Zigbee2MQTT, VTherm SmartPI with Valve Curve
+Linearization, cast-iron radiators. Times are CET. Changes in opening are in
+percentage points (pp). Home Assistant (HA) records settings, not physical travel.
 
-The valve repeatedly lost synchronization during proportional control.
-The same reported opening sometimes produced noticeably different
-heating output.
-
-Synchronization issues were also observed following automatic
-recalibration, although the timing alone does not establish a cause.
-
-Opening and closing values were sent as a pair. At times, the valve
-appeared to respond only to opening commands, and at other times
-only to closing commands.
-
-Home Assistant records requested or reported positions, not actual
-mechanical valve positions.
-
-## Minimum movement hypothesis
-
-When maintaining room temperature, SmartPI typically requests
-adjustments of just **1–3 percentage points**. Even a change from
-24% to 27% can noticeably affect heating output in my setup.
-
-Repeated small movement commands may contribute to synchronization
-loss. Adding a larger intermediate movement could help the valve
-follow these adjustments without suppressing the controller's
-requested targets.
-
-The underlying mechanism remains unconfirmed.
-
-## Test results
+## Field results
 
 | Configuration | Observed result |
 | --- | --- |
-| Only Slam-close | Out-of-sync after 3–4 days |
+| Direct control without a helper | Symptoms reported before trials, cause unknown |
+| Only Slam-close | Symptoms after 3–4 days, write failure not excluded |
 | 10-point pulses with slam-close | No out-of-sync during the two-week test |
 | 5-point pulses without slam-close | Out-of-sync after 3–4 days |
 | 10-point pulses without slam-close | Out-of-sync symptoms after about 2 days |
 | 5-point pulses with full slam-close | One unclassified cooling event |
-| 10-point pulses with BT close bump | Next trial, hardware results pending |
+| 10-point pulses with BT close bump | Comparison setting, no completed hardware result |
+| **0% minimum pulse, BT bump and automatic correction** | **Target configuration**, results pending |
 
-The 5-point trial in December originally disabled slam-close at the
-same time as reducing the pulse size. The later trial restored full
-slam-close and used 5-point pulses for small changes in both directions.
+These were sequential trials. The first 5 pp trial changed both pulse size
+and closing strategy. The two-week result cannot isolate either effect.
 
-### Living room history, 16–19 December 2026
+## Valve control strategies
 
-The opening history contains 11 sequences through 100% to 0% on
-16 December. From 17 December to the end of the export on 19 December,
-all 18 recorded closes went directly to 0% from 24% (14 times),
-25% (twice) or 27% (twice). None qualified for the previous small
-closing pulse, which required a starting opening below 10%.
+| Strategy | Rule | 27 → 26% | 27 → 0% | 8 → 0% |
+| --- | --- | --- | --- | --- |
+| Direct | Send target | 26 | 0 | 0 |
+| [VTherm filter][filter] | Hold small changes at [3 pp][guide] | Hold 27 | 0 | 0 |
+| [Full slam][slam] | Open fully before closing | 26 | 100 → 0 | 100 → 0 |
+| [Quirks default][quirks] | From 1–9%, open to 10% before closing | 26 | 0 | 10 → 0 |
+| **[0% + BT bump][bump]** | On decreases from <90% to ≤5%, open 10 pp further | **26** | **37 → 0** | **18 → 0** |
+| [10% + BT bump][engine] | Also overshoot small changes by 10 pp | 16 → 26 | 37 → 0 | 18 → 0 |
 
-On 19 December, with a constant 18 °C setpoint, the valve reported
-24% at 07:50 and 0% at 07:59 (CET). Room temperature rose from
-18.1 °C to 18.3 °C during that interval and reached 18.9 °C at 08:14.
-After the next heating cycle it reached 20.6 °C at 10:13 against a
-20 °C setpoint. These overshoots match the reported symptoms.
-Radiator heat retention and unknown water temperatures limit what
-can be inferred about mechanical synchronization from room temperature.
+Each column lists successive commands from a settled opening. At 0%,
+26 → 27 goes directly to 27 and 27 → 5 goes via 37. The 10% setting
+sends 26 → 37 → 27. VTherm's upstream threshold is independent.
 
-## Recorded valve travel comparison
+## Recorded events · December 2026
 
-A Home Assistant CSV covering 7–11 December 2026 (4.14 days)
-was analyzed using the living room valve opening entity:
+### Living room
 
-`number.thermostat_wohnzimmer_valve_opening_degree`
+| Date | Observation |
+| --- | --- |
+| 7–11 Dec | 35 full slams (6,105 pp) and 152 ordinary 10 pp pulses (3,268 pp) in the same trace. |
+| 16 Dec, 08:28–09:30 | HA recorded 100 / 100 for about 62 min. VTherm demand was mostly unavailable. The intended pair and physical position remain unknown. |
+| 16 Dec | 13 closes via 100% in the extended export (`history (5).csv`), including two after 19:50. |
+| 17 Dec – 19 Dec, 09:49 | 18 direct closes from 24% (14), 25% (2) or 27% (twice). **0/18** qualified for the default Quirks slam. |
+| 19 Dec, 10:50–23:00 | One more direct close from 24%, then two closes via 100%. |
+| 19 Dec | At an 18 °C target, opening fell from 24% at 07:50 to 0% at 07:59. Room temperature rose from 18.1 to 18.3 °C, reaching 18.9 °C at 08:14. |
+| 19 Dec, 10:13 | After the next cycle, 20.6 °C at a 20 °C target. |
 
-Accumulated position change was calculated by summing absolute
-differences between consecutive recorded positions.
+Residual heat and unknown supply temperature limit interpretation.
+Quirks set to a fixed 37% would cover all 18 starts. This was not tested.
 
-| Metric | Slam-close | 10-point pulses |
-| --- | ---: | ---: |
-| Identified sequences | 35 | 152 |
-| Sequences per day | 8.5 | 36.7 |
-| Total position changes | 6,105 pp | 3,268 pp |
-| Average per sequence | 174.4 pp | 21.5 pp |
-| Position changes per day | 1,476 pp | 790 pp |
+### Children's room
 
-Example sequences:
+| Date and time | Observation |
+| --- | --- |
+| 14 Dec, 17:15 | At a 28% target, opening / closing changed from 28 / 72 to 0 / 72 within **0.94 s**. The mismatch lasted about 34 min. |
+| 16 Dec | Some complementary pairs differed from VTherm demand by 2 pp from the outset. Proxy history was unavailable to verify mapping. |
+| 20 Dec, 12:08–12:25 | Heating paused during reported ventilation. After reopening, the TRV sensor rose from 25.1 to 26.8 °C and the room reached 20.0 °C. |
+| 13:58 and 14:01 | 28 → 22 → 27, then 27 → 33 → 28. The 27 → 33 leg registered 3,272 mV. |
+| 14:21–15:51 | TRV sensor fell from 26.3 to 22.5 °C. Room temperature reached 19.3 °C. |
+| 15:51 | Eco → Comfort. The same 30 → 24 → 29 sequence occurred before and after the intervention. |
+| 15:52–16:11 | At 29%, the TRV sensor rose from 22.5 to 23.0 °C. No subsequent room reading in the export. |
 
-```text
-Slam-close:      26 -> 100 -> 0   = 174 pp
-10-point pulse:  26 ->  37 -> 27  =  21 pp
-```
+**20 December remains unclassified.** The configuration used 5 pp pulses
+and full slam-close. All 58 completed pairs on 19–20 December summed to
+100%. Closing updates followed opening by 209–356 ms. In 27 transitions
+the temporary sum was below 100%. HA timestamps cannot establish the
+firmware's response or the cause of cooling.
 
-Key findings:
+### Command frequency and late deviations
 
-- Pulses occurred **4.3 times as frequently** as slam-closes.
-- Pulses accounted for **46.5% less recorded position change**.
-- One slam-close accounted for approximately as much recorded
-  position change as **eight pulses**.
+Children's room, 12–20 December, `history (4).csv`. Consecutive numeric
+readings yielded 204 target changes and 317 HA opening changes including
+pulse positions. Of 99 one-point requests, six followed within 30 seconds.
 
-The classification is heuristic and excludes subsequent reopening
-from the slam-close category.
+| Interval between changes | Usable intervals | Median | Over 30 minutes |
+| --- | ---: | ---: | ---: |
+| VTherm target | 190 | 7 min 53 s | 45 |
+| VTherm target while above zero | 149 | 7 min 6 s | 28 |
+| HA opening number | 304 | 1 min 42 s | 47 |
 
-Both movement patterns occurred within the same recording.
-This is not a controlled comparison of separate configurations.
+**No late deviation in either room** from 12 Dec 16:24 to 20 Dec 16:28.
+The children's room had 205 matching periods and the living room had
+393 (`history (5).csv`). Both values had
+to match VTherm demand and its complement within ±1 pp for at least 5 s.
+Observation ended at the next target or missing data. Initial and recovered
+states count. Intervals spanning missing readings were excluded.
 
-Recorded position changes are a proxy for commanded valve travel,
-not a measurement of actual motor movement, battery consumption,
-or mechanical wear.
+The 14 December mismatch began before the 5 s check. This sample provides
+no evidence for an additional 30 or 60 s polling loop.
 
-## Does direction matter?
+## Motor voltage
 
-An earlier `activity.csv` contained 266 recognizable pulse sequences:
+### Pulse measurements, 12 Dec 16:24 – 20 Dec 16:28
 
-| Movement direction | Count | Share |
-| --- | ---: | ---: |
-| Direction changed | 166 | 62.4% |
-| Same direction | 99 | 37.2% |
-| Unknown | 1 | 0.4% |
+First voltage update within 8 s of the intermediate command and before
+the return. Direction refers to the first leg. The return had to occur
+within 10 s. This excludes 20 late or missing readings in the living room
+and one in the children's room (previously 31 closing samples at 5 pp,
+median 1,601 mV).
 
-Restricting pulses to direction changes could have eliminated
-approximately 37% of these sequences.
+| Room | Pulse | Direction | Samples | Median (mV) | Range (mV) | >2,000 mV |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| Children's | 5 pp | Opening | 19 | 1,465 | 1,161–3,511 | 4 |
+| Children's | 10 pp | Opening | 12 | 1,191.5 | 1,134–1,315 | 0 |
+| Children's | 5 pp | Closing | 30 | 1,601.5 | 1,590–1,666 | 0 |
+| Children's | 10 pp | Closing | 30 | 1,623 | 1,589–1,657 | 0 |
+| Living | 5 pp | Opening | 50 | 1,148 | 1,082–1,497 | 0 |
+| Living | 10 pp | Opening | 26 | 1,114.5 | 1,062–3,363 | 1 |
+| Living | 5 pp | Closing | 69 | 1,551 | 1,530–1,577 | 0 |
+| Living | 10 pp | Closing | 45 | 1,569 | 1,541–1,672 | 0 |
 
-However, direction-dependent mitigation did not prevent
-synchronization loss. Out-of-sync still occurred after 3–4 days
-in both the slam-close and 5-point trials.
+All five readings above 2,000 mV started at 26–27%. The living-room
+peak occurred on 17 Dec at 09:29 during 26 → 37 → 27. Closing steps
+changed from 289 → 277 → 278 → 273 → 271 in the children's room and
+272 → 267 → 271 → 269 → 266 in the living room.
 
-The current implementation therefore does not restrict pulses
-to direction changes.
+### Direct one-point moves, 10–13 December
 
-## Related approaches
+**Living room** (`history (5).csv`). All 53 direct changes matched VTherm
+demand and had a complementary closing update and one voltage report
+within 8 s before the next change.
 
-- [Sonoff slam-close](https://github.com/caiusseverus/sonoff_trv_slam_close):
-  Opens the valve wider before closing from a small opening.
-  The tested version opened to 100% first.
+| Direction | Samples | Median (mV) | Range (mV) | >2,000 mV |
+| --- | ---: | ---: | ---: | ---: |
+| Opening | 19 | 1,760 | 1,163–3,588 | 6 |
+| Closing | 34 | 1,844 | 1,550–2,492 | 7 |
 
-- [VTherm discussion #1704](https://github.com/jmcollin78/versatile_thermostat/discussions/1704):
-  Discusses nonlinear valve behavior, possible calibration loss,
-  and experimental full-range movement sequences.
+Readings exceeded 2,000 mV on 5/15 moves from 24 → 25, 4/6 from
+27 → 26 and 3/3 from 31 → 30. The remaining case was 32 → 33.
 
-- [Better Thermostat #3012](https://github.com/KartoffelToby/better_thermostat/issues/3012):
-  Reports additional movement from applying a bump on every decrease.
+**Children's room** (`history (1).csv` and `history (4).csv`). Nine direct decreases.
+Each matched demand and had a complementary closing update. Voltage
+arrived 1.65–2.44 s later, before the next change. Gaps and pulses excluded.
 
-- [Better Thermostat PR #3029](https://github.com/KartoffelToby/better_thermostat/pull/3029):
-  Limits the 10-point bump to closes ending at 5% or less,
-  starting below 90%. Tested with unit tests, not hardware.
-  This approach has not been tested on my valve.
+| Direct opening change | Samples | Running voltage (mV) |
+| --- | ---: | --- |
+| 30 → 29 | 2 | 1,665 / 1,711 |
+| 29 → 28 | 3 | 1,679 / 1,692 / 1,631 |
+| 28 → 27 | 2 | 1,697 / 1,699 |
+| 27 → 26 | 2 | 2,453 / 2,059 |
+| Increase by one point | 0 | No matching reading |
 
-Unlike targeted close bumps, the
-[current integration](README.md#how-it-works) addresses small
-adjustments in both directions throughout the valve's operating range.
+Median **1,697 mV** (1,631–2,453 mV). On 12 Dec at 21:24, the two steps
+28 → 27 → 26 occurred 3.33 s apart. On 13 Dec at 13:08, calibration steps
+changed about two minutes after 27 → 26.
 
-For a close from 24%, the Better Thermostat sequence would be
-`24 → 34 → 0` (44 points of commanded travel) compared with
-`24 → 100 → 0` (176 points) for full slam-close. Both use two
-opening commands. The next trial uses the smaller bump.
+[Running voltage][z2m] provides no validated stall threshold. These data
+cannot establish current draw, motor load or a reliable minimum step.
 
-## Children's room, 20 December 2026
+## Simulation · identical VTherm requests
 
-With 5-point pulses and full slam-close, the room cooled from 20.0 °C
-to 19.3 °C. The radiator reportedly warmed again after an Eco / Comfort
-cycle at 15:51 CET. The same 30 → 24 → 29 opening sequence appeared
-before and after the cycle. The TRV sensor rose from 22.5 °C at
-15:52 to 23.0 °C at 16:11 while the reported opening held at 29%.
-The room sensor had no further readings in the export. This incident
-remains unclassified.
-
-All 58 completed pairs in the 19–20 December export summed to 100%.
-HA recorded closing updates 209–356 ms after opening updates. In 27
-transitions the new opening and previous closing briefly summed to
-less than 100%. The two values configure different operating states.
-The timestamps cannot show how the firmware processed the writes or
-establish that the intermediate values caused the cooling.
-
-[Zigbee2MQTT optimistic updates](https://www.zigbee2mqtt.io/guide/configuration/devices-groups.html#optimistic)
-can publish commanded values before device confirmation. For the next
-incident, compare explicit read responses before and after the Eco cycle
-with radiator and supply temperatures and the boiler or pump state.
-
-## Motor voltage and commanded travel, 12–20 December 2026
-
-The children's room export covers 12 December at 16:24 through
-20 December at 16:28 CET. For each recognizable pulse, the first
-motor voltage update after the intermediate opening was matched to
-that movement. The direction is that of the initial move.
-
-| Pulse | Direction | Samples | Median (mV) | Range (mV) |
-| --- | --- | ---: | ---: | ---: |
-| 5 points | Opening | 19 | 1,465 | 1,161–3,511 |
-| 10 points | Opening | 12 | 1,192 | 1,134–1,315 |
-| 5 points | Closing | 31 | 1,601 | 1,590–1,666 |
-| 10 points | Closing | 30 | 1,623 | 1,589–1,657 |
-
-Four of the 19 opening pulses of 5 points exceeded 2,000 mV. All four
-started at 26% or 27%. The 10-point opening pulses showed less variation,
-but the starting positions and calibration values differed between trials.
-Closing steps changed from 289 to 277, 278, 273 and finally 271.
-[Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/TRVZB.html) reports
-motor running voltage in mV. No validated stall threshold is available
-for this measurement. The readings alone cannot establish motor load,
-wear or synchronization loss.
-
-### Replay of the same controller targets
-
-We replayed the recorded VTherm opening requests with complementary
-closing targets, a 2-second quiet time and a 5-second pulse delay.
-Each uninterrupted segment starts at its first known target. No travel
-is inferred across unavailable or unknown states. New requests can
-cancel pending returns. The replay includes 48 close sequences.
+Children's room, 12–20 December. Replay used complementary targets, 2 s
+quiet time, 5 s pulse delay and 48 close sequences. New requests could
+cancel returns. Each segment started at its first valid target. Travel
+sums absolute opening changes, excluding gaps and correction writes.
 
 | Minimum pulse | Closing strategy | Commanded travel (pp) | Opening changes |
 | --- | --- | ---: | ---: |
+| Off | Direct, no bump | 2,837 | 200 |
 | Off | Full slam-close | 9,819 | 247 |
 | 5 points | Full slam-close | 10,799 | 345 |
 | 10 points | Full slam-close | 11,779 | 345 |
 | 10 points | BT bump, full slam-close every fifth close (simulation only) | 6,847 | 345 |
-| **10 points** | **BT bump** | **5,701** | **345** |
+| 10 points | BT bump | 5,701 | 345 |
 | 5 points | BT bump | 4,721 | 345 |
-| Off | BT bump | 3,741 | 247 |
+| **Off** | **BT bump** | **3,741** | **247** |
 
-At 10 points the BT bump reduced commanded travel by **51.6%** compared
-with full slam-close. Compared with 5 points and full slam-close, the
-reduction was **47.2%**. Each pair counts once, using the absolute change
-in opening. All three 10-point strategies requested the same number of moves.
-For example, closing from 27% costs 47 points via 37% and 173 via 100%.
+- **0% vs 10% with BT bump** — 34.4% less travel and 28.4% fewer opening changes.
+- **10% with BT bump** — 51.6% less travel than 10% with full slam and
+  47.2% less than 5% with full slam. Closing from 27% costs 47 pp via 37%
+  or 173 pp via 100%.
+- **Direction changes** — In a separate trace, the reversal rule in
+  `e4d8493` could have skipped 99 of 266 sequences.
 
-These are estimates for fixed controller requests. The replay cannot
-predict how a different valve response would change later requests,
-actual motor starts, battery consumption or service life.
+Fixed requests cannot predict controller feedback, motor starts, energy use or wear.
 
-## Current status
+## Interpretation and sources
 
-The next hardware trial uses **10-point minimum pulses and a BT bump**
-with a 5-second delay. A decrease from below 90% to 5% or less first
-adds 10 points to the previous opening. There is no scheduled full
-slam-close. Keep the existing calibration and record any changes.
+| Evidence | Scope |
+| --- | --- |
+| [VTherm 12.1.1][vt] | Sends opening then closing, normally nonblocking. [Repair][repair] checks the configured opening, which may be a proxy. The 3 pp filter holds nonzero changes from −3 to +2 pp and maps targets below 3% to zero. |
+| [Quirks v0.3.0][quirks] | Derives closing from opening. Rechecks later closing deviations after 10 s, up to three repairs per hour. This check alone misses opening-only errors. |
+| [Our engine][engine] | After 2 s of quiet, awaits opening then closing. Checks both HA numbers after 5 s. Errors over 1 pp allow two direct retries. No bump on startup, recovery or an interrupted pair. |
+| [Original helper][slam] | Cancelling at 100 / 0 could skip restoration of the previous pair. Two hot bathroom incidents required resync, with no paired trace to confirm this path. [Flow at 0 / 100][flow] was also reported without the helper. |
+| [BT 2.0.1][bt] | Allows 1 pp requests. The usual 30 s write interval and 5 pp readback tolerance serve different purposes. [Write-order changes][order] addressed [ZHA timeouts][zha]. Applicability to Zigbee2MQTT is unknown. |
+| [BT field reports][reports] | Incomplete closure also occurred with [opening-only control][opening]. The [early success report][early] predates the [travel analysis][travel] and [low-target bump][bump]. |
 
-Observe for at least two weeks unless symptoms recur. Compare reported
-temperatures and motor voltage at similar openings, and check closing
-and reopening. The key question is whether the smaller close bump
-maintains synchronization as reliably as the previous full slam-close.
+**Hypothesis** — A [longer final approach][seat] or mechanical play could
+affect closure. The bump extends the final leg from 27 to 37 pp in
+27 → 37 → 0. No measurement here distinguishes mechanical drift from a
+missed command or a change in supply temperature.
 
+## Hardware test plan
 
-### Distinguishing write errors from mechanical drift
+- **Keep 0%** after 14 stable days with repeated closes and reopens.
+  Keep the 5 s bump delay, automatic correction and VTherm settings fixed.
+- **If symptoms recur**, record both proxy and device pairs, temperatures,
+  pump state, voltage, calibration steps and retries before resync.
+  Check [device readings][z2m] because [optimistic updates][optimistic] can mask missed writes.
+- **Compare 10% for 14 days** only on the affected valve if symptoms persist
+  with matching values and normal heat supply.
 
-On 14 December at 17:15 CET, VTherm requested 28% in the children's
-room. HA briefly recorded 28 / 72 and then 0 / 72 until 17:49.
-A delayed report or another writer could also explain the sequence.
+For reproducibility, save logs from 2 h before to 30 min after intervention.
+Read `{"valve_opening_degree":"","valve_closing_degree":""}` via
+`zigbee2mqtt/FRIENDLY_NAME/get` before and after Eco/Comfort.
 
-During the next trial, correlate the automatic correction counter and
-log entries with heating symptoms. Each retry adds direct writes that
-the travel simulation above excludes. A zero count only means no
-corrections were attempted. The five-second checks cannot detect every
-late update or verify the mechanical position.
+[guide]: https://www.versatile-thermostat.org/en/devices/sonoff-trvzb/
+[filter]: https://github.com/jmcollin78/versatile_thermostat/blob/12.1.1/custom_components/versatile_thermostat/valve_command.py#L53-L95
+[vt]: https://github.com/jmcollin78/versatile_thermostat/blob/12.1.1/custom_components/versatile_thermostat/underlyings.py#L1945-L1989
+[repair]: https://github.com/jmcollin78/versatile_thermostat/blob/12.1.1/custom_components/versatile_thermostat/underlyings.py#L1610-L1646
+[quirks]: https://github.com/bontiv/vtherm_quirks/blob/v0.3.0/custom_components/vtherm_quirks/quirks/sonoff_trvzb.py#L302-L479
+[engine]: custom_components/sonoff_minimum_pulse/engine.py
+[slam]: https://github.com/caiusseverus/sonoff_trv_slam_close/blob/2823502/custom_components/sonoff_trv_slam_close/engine.py#L115-L188
+[flow]: https://github.com/caiusseverus/sonoff_trv_slam_close/issues/1
+[reports]: https://github.com/KartoffelToby/better_thermostat/issues/1837#issuecomment-3897651878
+[opening]: https://github.com/KartoffelToby/better_thermostat/issues/1358#issuecomment-3860092713
+[early]: https://github.com/KartoffelToby/better_thermostat/issues/1358#issuecomment-3860136081
+[travel]: https://github.com/KartoffelToby/better_thermostat/issues/3012
+[bump]: https://github.com/KartoffelToby/better_thermostat/pull/3029
+[bt]: https://github.com/KartoffelToby/better_thermostat/blob/2.0.1/custom_components/better_thermostat/utils/controlling.py
+[order]: https://github.com/KartoffelToby/better_thermostat/pull/3113
+[zha]: https://github.com/KartoffelToby/better_thermostat/issues/3101
+[seat]: https://github.com/jmcollin78/versatile_thermostat/discussions/1704
+[optimistic]: https://www.zigbee2mqtt.io/guide/configuration/devices-groups.html#optimistic
+[z2m]: https://www.zigbee2mqtt.io/devices/TRVZB.html

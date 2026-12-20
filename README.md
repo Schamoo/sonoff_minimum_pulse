@@ -72,13 +72,9 @@ source recovery go directly to the target.
 The **BT bump** follows [Better Thermostat #3029](https://github.com/KartoffelToby/better_thermostat/pull/3029).
 When decreasing from below 90% to 5% or less, the valve briefly opens
 10 points above the previous opening, then moves to the requested target.
-From 90% or more, it closes directly to the low target. A zero threshold
-disables ordinary movement pulses and leaves the BT bump active.
-
-**Upgrading:** All entries now use the BT bump automatically. Previous
-slam-close and closing mode settings are ignored. Saved pulse thresholds
-and delays are preserved. For the 10-point trial, set the threshold to
-**10** and the delay to **5 seconds** in **Options**.
+From 90% or more, it closes directly to the low target. Setting the threshold
+to **0%** disables ordinary pulses. The BT bump and automatic correction
+remain active.
 
 Targets survive restarts. Switching valves in an existing entry
 also carries those targets to the new valve.
@@ -114,6 +110,22 @@ positions. The TRV's existing number entities show reported positions.
 The diagnostic counter survives restarts and resets when the entry
 is switched to a different valve.
 
-## Status
+## Credits and influences
 
-Hardware testing of 10-point pulses with the BT bump is pending.
+- [jmcollin78 and the Versatile Thermostat contributors](https://github.com/jmcollin78/versatile_thermostat)
+  provide the controller used in these trials. The
+  [radiator flow discussion](https://github.com/jmcollin78/versatile_thermostat/discussions/1704)
+  motivated preserving small valve adjustments.
+- [caiusseverus, Sonoff TRV Slam-Close Helper](https://github.com/caiusseverus/sonoff_trv_slam_close)
+  provided the original proxy design and full slam-close logic adapted
+  in earlier versions.
+- [KartoffelToby and the Better Thermostat contributors](https://github.com/KartoffelToby/better_thermostat)
+  inspired the close bump and feedback checks. See
+  [wtom's TRVZB workaround](https://github.com/KartoffelToby/better_thermostat/pull/1861)
+  and [cl445's change to limit bumps to low targets](https://github.com/KartoffelToby/better_thermostat/pull/3029).
+- [bontiv, VTherm Quirks](https://github.com/bontiv/vtherm_quirks)
+  inspired the comparison of delayed closing reports and bounded
+  corrections in [our findings](FINDINGS.md).
+
+Use only one integration to write the physical valve numbers. Running a
+second helper on the same pair can overwrite the requested position.
