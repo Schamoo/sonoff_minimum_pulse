@@ -5,6 +5,8 @@ import logging
 import math
 from collections.abc import Awaitable, Callable
 
+from .const import COALESCE_DELAY, DEFAULTS, MINIMUM_CHANGE_THRESHOLD, MOVEMENT_PULSE_DELAY
+
 _LOGGER = logging.getLogger(__name__)
 
 VERIFY_DELAY = 5
@@ -34,9 +36,9 @@ class PulseEngine:
         corrections=0,
         opening=None,
         closing=None,
-        minimum_change_threshold=10,
-        movement_pulse_delay=5,
-        coalesce=2,
+        minimum_change_threshold=DEFAULTS[MINIMUM_CHANGE_THRESHOLD],
+        movement_pulse_delay=DEFAULTS[MOVEMENT_PULSE_DELAY],
+        coalesce=DEFAULTS[COALESCE_DELAY],
         timeout=15,
     ):
         self.read: Callable[[], tuple] = read

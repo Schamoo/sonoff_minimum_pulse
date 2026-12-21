@@ -78,7 +78,7 @@ async def test_options_default_threshold_and_pulse_delay(hass):
             COALESCE_DELAY,
         )
     }
-    assert defaults["minimum_change_threshold"] == 10
+    assert defaults["minimum_change_threshold"] == 5
     assert defaults["movement_pulse_delay"] == 5
     assert defaults[COALESCE_DELAY] == 2
 
@@ -99,7 +99,6 @@ async def test_selected_trv_resolves_its_valve_number_pair(hass, source_numbers)
         {
             DEVICE_ID: opening_row.device_id,
             "minimum_change_threshold": 10,
-            "close_pulse_enabled": False,
             "movement_pulse_delay": 5,
             "coalesce_delay": 2,
         },

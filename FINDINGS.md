@@ -42,7 +42,41 @@ sends 26 → 37 → 27. VTherm's upstream threshold is independent.
 
 ## Recorded events · November–December 2026
 
+### Bathroom
+
+On 14 Nov at 09:35:58, HA recorded a direct close from 16/84 to 0/100.
+By 10:48, the room had warmed from 21.7 to 24.8 °C and the TRV sensor
+from 22.7 to 28.0 °C while HA still showed 0/100. Both readings had
+already fallen when closing steps changed from 271 to 268 at 12:31:57.
+The first proxy reading appeared at 12:46 and the first recorded full
+slam at 01:47 on 15 Nov. This incident predates both.
+
+On 19–25 Nov, the bathroom cooled by 1.3–2.1 °C in the 90 minutes after
+the morning setback to 18 °C. On 26 Nov it warmed by 0.4 °C instead,
+despite a completed full slam at 07:26.
+
+From 19 Nov to 26 Nov 09:17, HA showed 0/100 at 15 s after all 24 bathroom
+and 57 living-room close requests. The bathroom proxy also matched in all
+24 cases. No persistent 100/0 command was visible in these records.
+
 ### Living room
+
+#### November warm-up at a 20 °C target
+
+Temperatures at the first reported opening after the afternoon setpoint
+change and 30 minutes later. Time to target starts at the setpoint change.
+
+| Date | Initial opening | Room (°C) | TRV sensor (°C) | Time to 20 °C |
+| --- | ---: | ---: | ---: | --- |
+| 12 Nov | 24% | 19.8 → 20.6 | 24.5 → 28.4 | 17 min |
+| 13 Nov | 26% | 19.3 → 20.5 | 23.3 → 28.8 | 19 min |
+| 14 Nov | 27% | 19.1 → 19.1 | 25.7 → 26.4 | Peak 19.7 °C in 5 h 03 min |
+| 16 Nov | 28% | 19.2 → 19.3 | 24.0 → 25.9 | 4 h 45 min |
+| 17 Nov | 26% | 19.5 → 19.8 | 23.8 → 27.0 | 38 min |
+
+On 13 Nov the valve closed after 21 min. On 16 Nov it stayed at 25–28%
+until the room reached 20 °C. Differences in SmartPI behaviour and
+unmeasured heat supply limit conclusions about mechanical drift.
 
 #### Monday comparison
 
@@ -208,6 +242,45 @@ sums absolute opening changes, excluding gaps and correction writes.
 
 Fixed requests cannot predict controller feedback, motor starts, energy use or wear.
 
+### Daily comparison with Sonoff control
+
+[Sonoff][sonoff-pid] describes full on/off control and an optional Adaptive
+Mode (PID) introduced in [firmware 1.4.4][sonoff-log]. PID adjusts the opening
+gradually and can continue regulating at the setpoint. A [1.4.9 forum report][sonoff-fix]
+describes a fix for unintended on/off behaviour in Adaptive Mode. The cited
+sources give no motor adjustment interval or minimum step. [Zigbee2MQTT][z2m]
+lists manual opening control as unavailable in Adaptive Mode.
+
+**Recorded VTherm demand.** One cycle counts a return from positive demand
+to zero. Overlapping exports were counted once. Cycle counts ignore requests
+shorter than 2 s and bridge gaps under 60 s. Missing data excluded 15–16 Dec.
+
+| Room | Period (2026) | Days | Cycles | Cycles/day (range) | Hours/day above 0% |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Living room | 13 Nov–20 Dec | 36 | 345 | 9.6 (4–24) | 14.4 |
+| Bathroom | 13 Nov–5 Dec | 23 | 92 | 4.0 (1–12) | 3.8 |
+
+**Daily simulation.** The on/off baseline assumes one 0 → 100 → 0% cycle
+per recorded demand cycle (200 pp). Other rows replay the same room's
+requests with the 2 s delay and 5 s pulse timing above.
+
+| Strategy | Living room changes/day | Travel (pp/day) | Bathroom changes/day | Travel (pp/day) |
+| --- | ---: | ---: | ---: | ---: |
+| Sonoff on/off at equal cycle count | 19.2 | 1,917 | 8.0 | 800 |
+| Direct VTherm | 58.7 | 550 | 40.0 | 321 |
+| BT bump only | 66.6 | 701 | 43.9 | 398 |
+| **5 pp + BT bump** | **105.8** | **1,095** | **73.2** | **692** |
+| 10 pp + BT bump | 106.7 | 1,508 | 74.3 | 1,006 |
+
+Compared with full on/off at equal cycle count, 5 pp + BT reduced commanded
+travel by 43% in the living room and 14% in the bathroom. At 10 pp, travel
+fell by 21% in the living room but rose by 26% in the bathroom.
+
+**Hypothetical PID frequency.** Adding one adjustment every 30, 15, 10 or
+5 minutes of positive demand to two changes per cycle gives 48, 77, 106 or
+192 changes/day in the living room and 16, 23, 31 or 54 in the bathroom.
+Actual PID cycles, motor starts, travel and wear remain unknown.
+
 ## Interpretation and sources
 
 | Evidence | Scope |
@@ -239,6 +312,9 @@ For reproducibility, save logs from 2 h before to 30 min after intervention.
 Read `{"valve_opening_degree":"","valve_closing_degree":""}` via
 `zigbee2mqtt/FRIENDLY_NAME/get` before and after Eco/Comfort.
 
+[sonoff-pid]: https://sonoff.tech/blogs/news/trvzb-upgrade-smart-temperature-control-for-more-stable-room-temperature?page=2
+[sonoff-log]: https://forum.ewelink.cc/t/trvzb-firmware-changelog/74377
+[sonoff-fix]: https://forum.ewelink.cc/t/trvzb-firmware-changelog/74377?page=7
 [guide]: https://www.versatile-thermostat.org/en/devices/sonoff-trvzb/
 [filter]: https://github.com/jmcollin78/versatile_thermostat/blob/12.1.1/custom_components/versatile_thermostat/valve_command.py#L53-L95
 [vt]: https://github.com/jmcollin78/versatile_thermostat/blob/12.1.1/custom_components/versatile_thermostat/underlyings.py#L1945-L1989

@@ -16,11 +16,26 @@ but meaningful valve adjustments.
 Instead of filtering out these adjustments, this integration adds
 a temporary movement pulse while preserving the requested target.
 
-The goal is to improve valve synchronization without sacrificing
-fine proportional control.
+The goal is to keep the valve in sync, preserve fine control and minimize
+unnecessary valve movements and total travel.
+
+In a simulation using the same heating cycles, the 5% pulse with the Better
+Thermostat (BT) close bump required more adjustments but less total travel
+than Sonoff's standard on/off control.
+
+| Room | Strategy | Opening changes/day | Travel/day (percentage points) |
+| --- | --- | ---: | ---: |
+| Living room | Sonoff on/off | 19.2 | 1,917 |
+| Living room | 5% pulse + BT bump | 105.8 | 1,095 (−43%) |
+| Bathroom | Sonoff on/off | 8.0 | 800 |
+| Bathroom | 5% pulse + BT bump | 73.2 | 692 (−14%) |
+
+One full open-and-close cycle adds 200 percentage points of commanded travel.
 
 See [FINDINGS.md](FINDINGS.md) for observations, test results,
-and comparisons with other approaches.
+and comparisons with other approaches. I used AI to analyze real data
+recorded by my Home Assistant installation and to write the report.
+The report distinguishes recorded observations from simulations.
 
 ## Setup
 
@@ -50,8 +65,8 @@ with the last applied pair. Examples show opening / closing in percent.
 
 | Request | Command sequence with default settings |
 | --- | --- |
-| Small increase | 27 / 73 → 38 / 62 → wait 5 s → 28 / 72 |
-| Small decrease | 27 / 73 → 16 / 84 → wait 5 s → 26 / 74 |
+| Small increase | 27 / 73 → 33 / 67 → wait 5 s → 28 / 72 |
+| Small decrease | 27 / 73 → 21 / 79 → wait 5 s → 26 / 74 |
 | Large change away from closed | 0 / 100 → 27 / 73 |
 | BT bump before closing | 27 / 73 → 37 / 63 → wait 5 s → 0 / 100 |
 
@@ -65,7 +80,7 @@ source recovery go directly to the target.
 
 | Option | Default | Range |
 | --- | ---: | ---: |
-| Change threshold and pulse size | 10 percentage points | 0–100 |
+| Change threshold and pulse size | 5 percentage points | 0–100 |
 | Wait before returning to target | 5 s | 0–300 s |
 | Quiet time after the last change | 2 s | 0–60 s |
 

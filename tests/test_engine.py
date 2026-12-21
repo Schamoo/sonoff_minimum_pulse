@@ -308,8 +308,9 @@ async def test_rapid_requests_coalesce_to_latest_pair(rig):
         (90, 0, None),
         (100, 5, None),
         (27, 6, None),
-        (27, 28, 38),
-        (27, 26, 16),
+        (27, 28, 33),
+        (27, 26, 21),
+        (27, 32, None),
         (0, 30, None),
     ],
 )
