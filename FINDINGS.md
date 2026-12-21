@@ -24,6 +24,20 @@ percentage points (pp). Home Assistant (HA) records settings, not physical trave
 These were sequential trials. The first 5 pp trial changed both pulse size
 and closing strategy. The two-week result cannot isolate either effect.
 
+### Early field observations
+
+- **Paired writes.** Both values were sent. Movement sometimes appeared to
+  follow only the opening update and sometimes only the closing update.
+  HA could not identify which write triggered the motor. [Zigbee2MQTT][z2m]
+  describes separate limits for the open and closed states. Whether the
+  internal heating state explained the apparent change remains unknown.
+- **Heating response.** SmartPI often requested 1–3 pp adjustments near
+  setpoint. A change from 24% to 27% could noticeably affect heating.
+  The same reported opening also produced different heating at different times.
+- **Recalibration.** The [early field notes][early-notes] report symptoms
+  after apparent automatic recalibration. The timing and cause of the
+  recalibration were not independently verified.
+
 ## Valve control strategies
 
 | Strategy | Rule | 27 → 26% | 27 → 0% | 8 → 0% |
@@ -98,7 +112,6 @@ cycle ran. These observations cannot isolate its effect or the effect of a slam.
 
 | Date | Observation |
 | --- | --- |
-| 7–11 Dec | 35 full slams (6,105 pp) and 152 ordinary 10 pp pulses (3,268 pp) in the same trace. |
 | 14 Dec, 17:14 | After 28 → 0 → 28% in 3 s, the TRV sensor rose from 27.1 to 29.1 °C by 17:34. It was already warming before the change. |
 | 15 Dec, 04:23 and 06:56 | After direct closes from 24%, the TRV sensor rose 23.4 → 24.6 °C and 22.9 → 24.3 °C within 15 min. Residual heat could explain both rises. |
 | 16 Dec, 08:28–09:30 | HA recorded 100 / 100 for about 62 min. VTherm demand was mostly unavailable. The intended pair and physical position remain unknown. |
@@ -111,6 +124,27 @@ cycle ran. These observations cannot isolate its effect or the effect of a slam.
 
 Residual heat and unknown supply temperature limit interpretation.
 Quirks set to a fixed 37% would cover all 18 starts. This was not tested.
+
+#### Recorded opening changes, 7–11 December
+
+The [4.14-day export][dec-trace] contained 497 numeric and 20 unavailable
+or unknown readings of the living-room opening number. The same trace
+contained both movement patterns. Classification excluded reopening after a slam.
+
+| Sequence | Count | Total change (pp) | Mean per sequence (pp) |
+| --- | ---: | ---: | ---: |
+| Full slam | 35 | 6,105 | 174.4 |
+| 10 pp pulse | 152 | 3,268 | 21.5 |
+
+One full slam averaged the recorded travel of about eight pulses. The raw
+counts included 43 changes from 100% to 0%, 10 repeats, 54 nonzero changes
+below 5 pp, none from 5 to under 10 pp and no direct closes from 1–4%.
+
+An [earlier summary][direction-trial] of a file also named `history.csv`
+reported 450 numeric readings, 67 changes from 100% to 0%, 62 changes
+below 5 pp and 64 below 10 pp. It also found no direct closes from 1–4%.
+The original date range and room were unspecified, so these counts are
+kept separate.
 
 ### Children's room
 
@@ -237,10 +271,17 @@ sums absolute opening changes, excluding gaps and correction writes.
 - **10% with BT bump** — 51.6% less travel than 10% with full slam and
   47.2% less than 5% with full slam. Closing from 27% costs 47 pp via 37%
   or 173 pp via 100%.
-- **Direction changes** — In a separate trace, the reversal rule in
-  `e4d8493` could have skipped 99 of 266 sequences.
 
 Fixed requests cannot predict controller feedback, motor starts, energy use or wear.
+
+### Pulses on direction changes only
+
+In an earlier `activity.csv`, 166 of 266 pulses followed a direction
+change, 99 continued in the same direction and one had no prior direction.
+The rule in `e4d8493` could have skipped those 99 pulses (37.2%).
+The [original trial report][direction-trial] recorded no improvement.
+The rule was removed in `c3a0988` before the 5 pp trial, so the later
+3–4 day recurrence cannot be attributed to that rule.
 
 ### Daily comparison with Sonoff control
 
@@ -297,6 +338,14 @@ affect closure. The bump extends the final leg from 27 to 37 pp in
 27 → 37 → 0. No measurement here distinguishes mechanical drift from a
 missed command or a change in supply temperature.
 
+### Recovery in software tests
+
+In the [10 pp engine tests][old-tests], requesting 20/80 again during
+a 31/69 pulse restored both simulated values. The [5 pp test][engine-tests]
+uses 26/74 for the intermediate pair. Resubmitting the same target after
+a failed write triggered another attempt. These tests verify command
+handling only. Physical valve position was not measured.
+
 ## Hardware test plan
 
 - **Test 5% for 14 days** in the living room. Keep the BT bump, 5 s delay,
@@ -312,6 +361,11 @@ For reproducibility, save logs from 2 h before to 30 min after intervention.
 Read `{"valve_opening_degree":"","valve_closing_degree":""}` via
 `zigbee2mqtt/FRIENDLY_NAME/get` before and after Eco/Comfort.
 
+[early-notes]: https://github.com/Schamoo/sonoff_minimum_pulse/blob/dd7026e/FINDINGS.md#setup-and-observations
+[dec-trace]: https://github.com/Schamoo/sonoff_minimum_pulse/blob/e64c279/FINDINGS.md#recorded-opening-changes
+[direction-trial]: https://github.com/Schamoo/sonoff_minimum_pulse/blob/2c1da6c/FINDINGS.md#data-observations
+[old-tests]: https://github.com/Schamoo/sonoff_minimum_pulse/blob/e64c279/tests/test_engine.py
+[engine-tests]: tests/test_engine.py
 [sonoff-pid]: https://sonoff.tech/blogs/news/trvzb-upgrade-smart-temperature-control-for-more-stable-room-temperature?page=2
 [sonoff-log]: https://forum.ewelink.cc/t/trvzb-firmware-changelog/74377
 [sonoff-fix]: https://forum.ewelink.cc/t/trvzb-firmware-changelog/74377?page=7
