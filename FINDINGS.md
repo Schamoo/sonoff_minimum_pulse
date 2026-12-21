@@ -1,7 +1,7 @@
 # Sonoff TRVZB findings
 
-**Objective** — Test whether **0% minimum pulse** with the Better Thermostat
-(BT) close bump and automatic correction maintains stable heating. Results pending.
+**Next trial** — Test a **5% minimum pulse** with the Better Thermostat (BT)
+close bump and automatic correction for 14 days. Keep the VTherm threshold at 0%.
 
 **Setup** — TRVZB firmware 1.4.9, Zigbee2MQTT, VTherm SmartPI with Valve Curve
 Linearization, cast-iron radiators. Times are CET. Changes in opening are in
@@ -13,12 +13,13 @@ percentage points (pp). Home Assistant (HA) records settings, not physical trave
 | --- | --- |
 | Direct control without a helper | Symptoms reported before trials, cause unknown |
 | Only Slam-close | Symptoms after 3–4 days, write failure not excluded |
-| 10-point pulses with slam-close | No out-of-sync during the two-week test |
-| 5-point pulses without slam-close | Out-of-sync after 3–4 days |
+| 10-point pulses with slam-close | No reported loss of sync during the two-week test |
+| 5-point pulses without slam-close | Symptoms reported after 3–4 days. Weak heating on 14 Dec, no confirmed failure to close. |
 | 10-point pulses without slam-close | Out-of-sync symptoms after about 2 days |
 | 5-point pulses with full slam-close | Suspected sticking during opening in the children's room on 20 Dec |
-| 10-point pulses with BT close bump | Comparison setting, no completed hardware result |
-| **0% minimum pulse, BT bump and automatic correction** | **Target configuration**, results pending |
+| 0% minimum pulse, BT bump and automatic correction | Weak heating on 21 Dec. Warming began before recalibration. Position loss unconfirmed. |
+| **5-point pulses with BT bump and automatic correction** | **Next trial**, no hardware result yet |
+| 10-point pulses with BT bump and automatic correction | Follow-up if symptoms recur |
 
 These were sequential trials. The first 5 pp trial changed both pulse size
 and closing strategy. The two-week result cannot isolate either effect.
@@ -31,26 +32,48 @@ and closing strategy. The two-week result cannot isolate either effect.
 | [VTherm filter][filter] | Hold small changes at [3 pp][guide] | Hold 27 | 0 | 0 |
 | [Full slam][slam] | Open fully before closing | 26 | 100 → 0 | 100 → 0 |
 | [Quirks default][quirks] | From 1–9%, open to 10% before closing | 26 | 0 | 10 → 0 |
-| **[0% + BT bump][bump]** | On decreases from <90% to ≤5%, open 10 pp further | **26** | **37 → 0** | **18 → 0** |
+| [0% + BT bump][bump] | On decreases from <90% to ≤5%, open 10 pp further | 26 | 37 → 0 | 18 → 0 |
+| **[5% + BT bump][engine]** | Also overshoot small changes by 5 pp | **21 → 26** | **37 → 0** | **18 → 0** |
 | [10% + BT bump][engine] | Also overshoot small changes by 10 pp | 16 → 26 | 37 → 0 | 18 → 0 |
 
 Each column lists successive commands from a settled opening. At 0%,
 26 → 27 goes directly to 27 and 27 → 5 goes via 37. The 10% setting
 sends 26 → 37 → 27. VTherm's upstream threshold is independent.
 
-## Recorded events · December 2026
+## Recorded events · November–December 2026
 
 ### Living room
+
+#### Monday comparison
+
+All four afternoons had a 20 °C target. Temperatures are the latest readings
+at 14:01 and 15:00. Mean opening is time-weighted VTherm demand from 14:00 to 15:00.
+
+| Monday | Opening at noon | Mean opening | Room (°C) | TRV sensor (°C) |
+| --- | --- | ---: | ---: | ---: |
+| 30 Nov | 26 → 100 → 0% | 28.3% | 18.8 → 20.1 | 23.7 → 30.2 |
+| 7 Dec | 26 → 100 → 0% | 30.1% | 18.7 → 19.7 | 24.2 → 29.4 |
+| 14 Dec | 24 → 0% | 26.6% | 19.4 → 19.1 | 24.1 → 25.2 |
+| 21 Dec | Already at 0% | 26.5% | 19.5 → 19.2 | 25.1 → 25.7 |
+
+Both warmer recoveries followed a full slam and higher demand. The room also
+started colder. No independent record confirms when the anti-calcification
+cycle ran. These observations cannot isolate its effect or the effect of a slam.
+
+#### Individual events
 
 | Date | Observation |
 | --- | --- |
 | 7–11 Dec | 35 full slams (6,105 pp) and 152 ordinary 10 pp pulses (3,268 pp) in the same trace. |
+| 14 Dec, 17:14 | After 28 → 0 → 28% in 3 s, the TRV sensor rose from 27.1 to 29.1 °C by 17:34. It was already warming before the change. |
+| 15 Dec, 04:23 and 06:56 | After direct closes from 24%, the TRV sensor rose 23.4 → 24.6 °C and 22.9 → 24.3 °C within 15 min. Residual heat could explain both rises. |
 | 16 Dec, 08:28–09:30 | HA recorded 100 / 100 for about 62 min. VTherm demand was mostly unavailable. The intended pair and physical position remain unknown. |
 | 16 Dec | 13 closes via 100% in the extended export (`history (5).csv`), including two after 19:50. |
 | 17 Dec – 19 Dec, 09:49 | 18 direct closes from 24% (14), 25% (2) or 27% (twice). **0/18** qualified for the default Quirks slam. |
 | 19 Dec, 10:50–23:00 | One more direct close from 24%, then two closes via 100%. |
 | 19 Dec | At an 18 °C target, opening fell from 24% at 07:50 to 0% at 07:59. Room temperature rose from 18.1 to 18.3 °C, reaching 18.9 °C at 08:14. |
 | 19 Dec, 10:13 | After the next cycle, 20.6 °C at a 20 °C target. |
+| 21 Dec, 15:51 | At a reported 27%, the TRV sensor rose from 25.7 °C at 14:53 to 27.1 °C just before manual recalibration, then 28.1 °C at 16:16. Room temperature rose from 19.2 to 19.5 °C by 16:22. |
 
 Residual heat and unknown supply temperature limit interpretation.
 Quirks set to a fixed 37% would cover all 18 starts. This was not tested.
@@ -172,10 +195,11 @@ sums absolute opening changes, excluding gaps and correction writes.
 | 10 points | Full slam-close | 11,779 | 345 |
 | 10 points | BT bump, full slam-close every fifth close (simulation only) | 6,847 | 345 |
 | 10 points | BT bump | 5,701 | 345 |
-| 5 points | BT bump | 4,721 | 345 |
-| **Off** | **BT bump** | **3,741** | **247** |
+| **5 points** | **BT bump** | **4,721** | **345** |
+| Off | BT bump | 3,741 | 247 |
 
-- **0% vs 10% with BT bump** — 34.4% less travel and 28.4% fewer opening changes.
+- **5% with BT bump** — 26.2% more commanded travel than 0% and 17.2% less
+  than 10%. Both 5% and 10% produced 345 opening changes.
 - **10% with BT bump** — 51.6% less travel than 10% with full slam and
   47.2% less than 5% with full slam. Closing from 27% costs 47 pp via 37%
   or 173 pp via 100%.
@@ -202,8 +226,9 @@ missed command or a change in supply temperature.
 
 ## Hardware test plan
 
-- **Keep 0%** after 14 stable days with repeated closes and reopens.
-  Keep the 5 s bump delay, automatic correction and VTherm settings fixed.
+- **Test 5% for 14 days** in the living room. Keep the BT bump, 5 s delay,
+  automatic correction and 0% VTherm threshold fixed. No scheduled Monday slam.
+  Keep 5% if heating remains stable across repeated closes and reopens.
 - **If symptoms recur**, record both proxy and device pairs, temperatures,
   pump state, voltage, calibration steps and retries before resync.
   Check [device readings][z2m] because [optimistic updates][optimistic] can mask missed writes.
