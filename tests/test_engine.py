@@ -184,7 +184,7 @@ async def test_new_opening_target_cancels_bt_bump_and_restores_target():
     [((98, 2), (99, 1), (100, 0)), ((8, 92), (6, 94), (0, 100))],
 )
 async def test_impulse_is_clamped(start, target, impulse):
-    instance = Rig(opening=start[0], closing=start[1])
+    instance = Rig(opening=start[0], closing=start[1], minimum_change_threshold=10)
     await instance.start()
     try:
         instance.engine.request("opening", target[0])
@@ -304,6 +304,7 @@ async def test_rapid_requests_coalesce_to_latest_pair(rig):
         (27, 0, 37),
         (4, 0, 14),
         (6, 5, 16),
+        (8, 6, 1),
         (89, 0, 99),
         (90, 0, None),
         (100, 5, None),
